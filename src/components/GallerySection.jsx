@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import AnnouncementPanel from './AnnouncementPanel';
 import { getGalleryImages } from '../services/firestore';
+import buildingImg from '../assets/building.JPG';
+import gradImg from '../assets/graduation_ceremany.jpg';
 
 export default function GallerySection() {
     const [galleryImages, setGalleryImages] = useState([]);
@@ -9,7 +11,27 @@ export default function GallerySection() {
     const [isTransitioning, setIsTransitioning] = useState(false);
     
     useEffect(() => {
-        getGalleryImages().then(data => setGalleryImages(data));
+        getGalleryImages().then(data => {
+            // Filter out the old generic images if they exist
+            const filteredData = data.filter(img => 
+                img.caption !== 'Campus Life & Culture' && 
+                img.caption !== 'Graduation Ceremony 2025'
+            );
+            
+            const localGrad = {
+                id: 'local-grad',
+                url: gradImg,
+                caption: 'Graduation Ceremony 2025'
+            };
+
+            const localBuilding = {
+                id: 'local-building',
+                url: buildingImg,
+                caption: 'Campus Life & Culture'
+            };
+            
+            setGalleryImages([localGrad, localBuilding, ...filteredData]);
+        });
     }, []);
 
     const total = galleryImages.length;

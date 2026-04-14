@@ -1,26 +1,31 @@
 import { useState, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 
+import hero1 from '../assets/grp1.jpg';
+import hero2 from '../assets/grp2.jpg';
+import hero3 from '../assets/guest.jpg';
+
 const slides = [
     {
         id: 1,
-        image: 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80',
-        title: 'Empowering the Global Alumni Network',
-        subtitle: 'Connecting over 50,000+ graduates across 200+ chapters worldwide.',
+        image: hero1,
+        title: 'Empowering the Xavier Alumni Connect',
+        subtitle: 'Uniting generations of Xavierites. Reconnect, share, and grow together.',
     },
     {
         id: 2,
-        image: 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80',
+        image: hero2,
         title: 'Mentorship & Career Growth',
-        subtitle: 'Bridge the gap between students and experienced professionals.',
+        subtitle: 'Bridge the gap between current students and experienced Xavier alumni professionals.',
     },
     {
         id: 3,
-        image: 'https://images.unsplash.com/photo-1511632765486-a01c80cb59c8?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&q=80',
-        title: 'Giving Back to the Alma Mater',
-        subtitle: 'Support the next generation of innovators and leaders.',
+        image: hero3,
+        title: 'Give Back to Xavier',
+        subtitle: 'Support the next generation of innovators and leaders at our alma mater.',
     },
 ];
+
 
 export default function HeroSlider() {
     const [current, setCurrent] = useState(0);
@@ -76,18 +81,18 @@ export default function HeroSlider() {
                 <div className="container mx-auto px-4">
                     <div className="bg-card dark:bg-gray-800 rounded-2xl shadow-xl flex justify-around p-8 border border-gray-100 dark:border-gray-700">
                         <div className="text-center">
-                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">50K+</h3>
-                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Global Alumni</p>
+                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">10K+</h3>
+                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Proud Alumni</p>
                         </div>
                         <div className="w-px bg-gray-200 dark:bg-gray-700" />
                         <div className="text-center">
-                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">200+</h3>
-                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Active Chapters</p>
+                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">15+</h3>
+                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Years of Excellence</p>
                         </div>
                         <div className="w-px bg-gray-200 dark:bg-gray-700" />
                         <div className="text-center">
-                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">$10M+</h3>
-                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Funds Raised</p>
+                            <h3 className="text-4xl font-extrabold text-primary dark:text-blue-400">100%</h3>
+                            <p className="text-text-muted dark:text-gray-400 font-medium mt-1">Community Support</p>
                         </div>
                     </div>
                 </div>
