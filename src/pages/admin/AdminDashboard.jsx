@@ -11,6 +11,9 @@ import {
 } from '../../services/adminService';
 import { FaUserGraduate, FaBriefcase, FaCalendarAlt, FaTrophy, FaMedal, FaUserFriends } from 'react-icons/fa';
 
+import { collection, getDocs, deleteDoc, doc } from 'firebase/firestore';
+import { db } from '../../firebase';
+
 // Animated counter hook
 function useCountUp(target, duration = 1200) {
   const [count, setCount] = useState(0);
@@ -117,6 +120,29 @@ export default function AdminDashboard() {
     return () => { u1(); u2(); u3(); u4(); u5(); };
   }, []);
 
+  const [clearing, setClearing] = useState(false);
+
+  const handleClearDatabase = async () => {
+    if (!window.confirm('WARNING: This will delete ALL users, connections, and chats. This cannot be undone!')) return;
+    setClearing(true);
+    try {
+        const usersSnap = await getDocs(collection(db, 'users'));
+        usersSnap.forEach(async (d) => await deleteDoc(doc(db, 'users', d.id)));
+
+        const connSnap = await getDocs(collection(db, 'connections'));
+        connSnap.forEach(async (d) => await deleteDoc(doc(db, 'connections', d.id)));
+
+        const adminMsgSnap = await getDocs(collection(db, 'admin_messages'));
+        adminMsgSnap.forEach(async (d) => await deleteDoc(doc(db, 'admin_messages', d.id)));
+
+        alert('Database cleared successfully! You still need to delete Auth users from Firebase Console.');
+    } catch (error) {
+        console.error('Failed to clear database', error);
+        alert('Failed to clear database. Check console.');
+    }
+    setClearing(false);
+  };
+
   const pieData = [
     { name: 'Alumni', value: alumni || 1 },
     { name: 'Students', value: students || 1 },
@@ -143,7 +169,7 @@ export default function AdminDashboard() {
             style={{ background: 'radial-gradient(circle, white 0%, transparent 70%)', transform: 'translate(30%, -30%)' }} />
           <h2 className="text-2xl font-extrabold">Welcome back, Admin 👋</h2>
           <p className="text-blue-200 text-sm mt-1">Here's your real-time platform overview for today.</p>
-          <div className="mt-4 flex flex-wrap gap-4">
+          <div className="mt-4 flex flex-wrap gap-4 items-center">
             <div className="px-4 py-2 bg-white/10 backdrop-blur-sm rounded-xl border border-white/20">
               <p className="text-xs text-blue-200">Total Users</p>
               <p className="text-xl font-bold">{(totalUsers).toLocaleString()}</p>
@@ -152,6 +178,13 @@ export default function AdminDashboard() {
               <p className="text-xs text-blue-200">Pending Approvals</p>
               <p className="text-xl font-bold text-amber-300">{pendingJobs}</p>
             </div>
+            <button 
+                onClick={handleClearDatabase}
+                disabled={clearing}
+                className="ml-auto px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold shadow-lg text-sm transition-colors"
+            >
+                {clearing ? 'Clearing DB...' : 'Clear All DB Data (Test)'}
+            </button>
           </div>
         </motion.div>
 

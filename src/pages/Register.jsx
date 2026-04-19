@@ -8,6 +8,7 @@ import { doc, updateDoc } from 'firebase/firestore';
 import { storage, db } from '../firebase';
 
 export default function Register() {
+    const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
     const [rollNumber, setRollNumber] = useState('');
     const [password, setPassword] = useState('');
@@ -37,6 +38,7 @@ export default function Register() {
             setLoadingText('Authenticating...');
             
             let additionalData = {
+                name: fullName,
                 rollNumber: rollNumber || ''
             };
             
@@ -122,6 +124,18 @@ export default function Register() {
                     {error && <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">{error}</div>}
 
                     <form onSubmit={handleSubmit} className="space-y-4">
+                        <div>
+                            <label className="block text-sm font-medium text-text dark:text-gray-300 mb-1">Full Name</label>
+                            <input
+                                type="text"
+                                required
+                                value={fullName}
+                                onChange={(e) => setFullName(e.target.value)}
+                                placeholder="Your full name"
+                                className="w-full px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 text-text dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none"
+                            />
+                        </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                                 <label className="block text-sm font-medium text-text dark:text-gray-300 mb-1">Email</label>

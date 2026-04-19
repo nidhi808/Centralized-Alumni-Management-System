@@ -207,6 +207,19 @@ export async function sendAdminReply(originalMsgId, replyText, toUserId) {
   });
 }
 
+export async function sendMessageToAdmin(text, senderId, senderName, senderEmail, role) {
+  return addDoc(collection(db, 'admin_messages'), {
+    type: role === 'alumni' ? 'alumni_support' : 'faculty_support',
+    text,
+    senderId,
+    senderName: senderName || 'Unknown User',
+    senderEmail: senderEmail || 'Unknown Email',
+    fromAdmin: false,
+    createdAt: serverTimestamp(),
+    read: false,
+  });
+}
+
 // ─── GLOBAL ANNOUNCEMENTS ──────────────────────────────────
 export async function createGlobalAnnouncement(data) {
   return addDoc(collection(db, 'announcements'), {

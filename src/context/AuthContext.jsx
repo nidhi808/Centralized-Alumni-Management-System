@@ -34,6 +34,11 @@ export function AuthProvider({ children }) {
             if (role === 'alumni') initialStatus = 'pending';
             if (role === 'student') initialStatus = 'pending_admin_approval';
             
+            // Update Auth Profile if name is provided
+            if (additionalData.name) {
+                await updateProfile(user, { displayName: additionalData.name });
+            }
+
             // Store user role in Firestore
             await setDoc(doc(db, "users", user.uid), {
                 email: user.email,

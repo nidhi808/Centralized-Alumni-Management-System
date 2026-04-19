@@ -13,12 +13,7 @@ const itemVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
 };
 
-// Mock messages for demo
-const MOCK_MESSAGES = [
-  { id: 'm1', senderName: 'Raj Patel', senderEmail: 'raj.patel@alumni.xie.edu', type: 'alumni_support', text: 'I need help updating my profile. The changes are not saving correctly.', createdAt: { toDate: () => new Date('2026-03-15T10:30:00') }, read: false },
-  { id: 'm2', senderName: 'Dr. Suresh Kumar', senderEmail: 'suresh.k@faculty.xie.edu', type: 'faculty_support', text: 'My posted job is still pending. Can you please review it?', createdAt: { toDate: () => new Date('2026-03-14T16:00:00') }, read: false },
-  { id: 'm3', senderName: 'Priya Shah', senderEmail: 'priya.shah@alumni.xie.edu', type: 'alumni_support', text: 'How do I post a success story on the platform?', createdAt: { toDate: () => new Date('2026-03-13T09:15:00') }, read: true },
-];
+// Removed Mock messages for live usage
 
 function MessageCard({ msg, onReply }) {
   const isAlumni = msg.type === 'alumni_support';
@@ -126,14 +121,14 @@ function ReplyModal({ msg, onClose, onSent }) {
 }
 
 export default function AdminInbox() {
-  const [messages, setMessages] = useState(MOCK_MESSAGES);
+  const [messages, setMessages] = useState([]);
   const [replyTarget, setReplyTarget] = useState(null);
   const [filter, setFilter] = useState('all');
   const [sentToast, setSentToast] = useState(false);
 
   useEffect(() => {
     const unsub = subscribeToAdminMessages((data) => {
-      if (data.length > 0) setMessages(data);
+      setMessages(data);
     });
     return () => unsub();
   }, []);

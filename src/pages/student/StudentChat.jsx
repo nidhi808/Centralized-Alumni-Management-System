@@ -25,9 +25,12 @@ export default function StudentChat() {
     return () => unsub();
   }, [currentUser]);
 
+  const getOtherId = (contact) => contact.fromId === currentUser?.uid ? contact.toId : contact.fromId;
+
   useEffect(() => {
     if (!selectedChat) return;
-    const chatId = [currentUser.uid, selectedChat.toId].sort().join('_');
+    const otherId = getOtherId(selectedChat);
+    const chatId = [currentUser.uid, otherId].sort().join('_');
     const unsub = subscribeToMessages(chatId, setMessages);
     return () => unsub();
   }, [selectedChat, currentUser]);
@@ -41,7 +44,8 @@ export default function StudentChat() {
     if (!inputText.trim() || !selectedChat) return;
     setSending(true);
     try {
-      const chatId = [currentUser.uid, selectedChat.toId].sort().join('_');
+      const otherId = getOtherId(selectedChat);
+      const chatId = [currentUser.uid, otherId].sort().join('_');
       await sendMessage(chatId, currentUser.uid, inputText.trim());
       setInputText('');
     } catch (err) {
@@ -86,13 +90,13 @@ export default function StudentChat() {
                 >
                   <div className="relative">
                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#086490] to-blue-400 flex items-center justify-center text-white font-bold text-sm">
-                      {conn.toId?.charAt(0).toUpperCase() || 'A'}
+                      {conn.otherName?.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <FaCircle className="absolute -bottom-0.5 -right-0.5 text-emerald-400 text-[8px]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                      Alumnus {conn.toId?.slice(0, 6)}
+                      {conn.otherName || 'Unknown User'}
                     </p>
                     <p className="text-xs text-gray-400 truncate">Click to chat</p>
                   </div>
@@ -119,10 +123,10 @@ export default function StudentChat() {
               {/* Chat Header */}
               <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center gap-3 bg-gray-50 dark:bg-gray-900/50">
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#086490] to-blue-400 flex items-center justify-center text-white font-bold text-sm">
-                  {selectedChat.toId?.charAt(0).toUpperCase() || 'A'}
+                  {selectedChat.otherName?.charAt(0).toUpperCase() || 'U'}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">Alumnus {selectedChat.toId?.slice(0, 6)}</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">{selectedChat.otherName || 'Unknown User'}</p>
                   <div className="flex items-center gap-1.5 text-xs text-emerald-500">
                     <FaCircle size={6} /> Online
                   </div>

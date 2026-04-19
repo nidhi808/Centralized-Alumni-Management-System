@@ -5,7 +5,8 @@ import DashboardLayout from '../../components/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import { subscribeToMessages, sendMessage } from '../../services/facultyService';
+import { subscribeToConnections, subscribeToMessages, sendMessage } from '../../services/facultyService';
+import MessageAdminModal from '../../components/MessageAdminModal';
 
 export default function AlumniChat() {
   const { currentUser } = useAuth();
@@ -14,26 +15,25 @@ export default function AlumniChat() {
   const [newMessage, setNewMessage] = useState('');
   const [messages, setMessages] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const messagesEndRef = useRef(null);
 
-  // 1. Fetch real active mentorship connections
+  // 1. Fetch real active mentorship/networking connections
   useEffect(() => {
     if (!currentUser?.uid) return;
-    const q = query(
-      collection(db, 'connections'),
-      where('toId', '==', currentUser.uid)
-    );
-    const unsub = onSnapshot(q, (snap) => {
-      const allConns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const unsub = subscribeToConnections(currentUser.uid, (allConns) => {
       setConnections(allConns.filter(c => c.status === 'accepted'));
     });
     return () => unsub();
   }, [currentUser]);
 
+  const getOtherId = (contact) => contact.fromId === currentUser?.uid ? contact.toId : contact.fromId;
+
   // 2. Fetch messages for the selected chat
   useEffect(() => {
     if (!activeContact || !currentUser) return;
-    const chatId = [currentUser.uid, activeContact.fromId].sort().join('_');
+    const otherId = getOtherId(activeContact);
+    const chatId = [currentUser.uid, otherId].sort().join('_');
     const unsub = subscribeToMessages(chatId, setMessages);
     return () => unsub();
   }, [activeContact, currentUser]);
@@ -50,7 +50,8 @@ export default function AlumniChat() {
     setNewMessage(''); // optimistic UI
 
     try {
-      const chatId = [currentUser.uid, activeContact.fromId].sort().join('_');
+      const otherId = getOtherId(activeContact);
+      const chatId = [currentUser.uid, otherId].sort().join('_');
       await sendMessage(chatId, currentUser.uid, msgText);
     } catch (error) {
       console.error("Error sending message: ", error);
@@ -58,7 +59,7 @@ export default function AlumniChat() {
   };
 
   const filteredContacts = connections.filter(c => 
-    (c.fromId || '').toLowerCase().includes(searchTerm.toLowerCase())
+    (getOtherId(c) || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -68,7 +69,15 @@ export default function AlumniChat() {
         {/* Contacts Sidebar */}
         <div className="w-full md:w-80 lg:w-96 flex flex-col gap-4">
           <div className="glow-card bg-white/60 dark:bg-gray-800/60 backdrop-blur-xl rounded-３xl p-6 border border-gray-100 dark:border-gray-700 shadow-lg shrink-0">
-            <h2 className="text-2xl font-bold text-text dark:text-white mb-4">Messages</h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-2xl font-bold text-text dark:text-white">Messages</h2>
+              <button 
+                onClick={() => setShowAdminModal(true)}
+                className="text-xs bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 px-3 py-1.5 rounded-full font-bold transition-colors"
+              >
+                Contact Admin
+              </button>
+            </div>
             <div className="relative">
               <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
               <input 
@@ -85,7 +94,7 @@ export default function AlumniChat() {
              <div className="flex-1 overflow-y-auto p-3 space-y-2 custom-scrollbar">
                 {filteredContacts.length === 0 ? (
                   <div className="text-center text-text-muted py-8 text-sm">
-                    No active mentees yet.
+                    No active connections yet.
                   </div>
                 ) : (
                   filteredContacts.map(contact => (
@@ -102,16 +111,16 @@ export default function AlumniChat() {
                     >
                       <div className="relative shrink-0">
                         <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white font-bold shadow-sm">
-                          {contact.fromId?.charAt(0).toUpperCase() || 'S'}
+                          {contact.otherName?.charAt(0).toUpperCase() || 'U'}
                         </div>
                         <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white dark:border-gray-800 rounded-full"></span>
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-baseline mb-0.5">
-                          <h4 className="font-bold text-text dark:text-gray-100 truncate pr-2">Student {contact.fromId?.slice(0, 6)}</h4>
+                          <h4 className="font-bold text-text dark:text-gray-100 truncate pr-2">{contact.otherName || 'Unknown User'}</h4>
                         </div>
                         <p className={`text-xs truncate text-text-muted dark:text-gray-400`}>
-                          Mentee
+                          Connection
                         </p>
                       </div>
                     </motion.div>
@@ -134,12 +143,12 @@ export default function AlumniChat() {
                 <div className="flex items-center gap-4">
                   <div className="relative">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white font-bold shadow-sm border border-gray-200 dark:border-gray-600">
-                      {activeContact.fromId?.charAt(0).toUpperCase() || 'S'}
+                      {activeContact.otherName?.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <span className="absolute bottom-0 right-0 w-3.5 h-3.5 bg-emerald-500 border-2 border-white dark:border-gray-800 rounded-full"></span>
                   </div>
                   <div>
-                    <h3 className="font-bold text-text dark:text-white text-lg">Student {activeContact.fromId?.slice(0, 6)}</h3>
+                    <h3 className="font-bold text-text dark:text-white text-lg">{activeContact.otherName || 'Unknown User'}</h3>
                     <p className="text-xs text-text-muted dark:text-gray-400 font-medium">
                       Online now
                     </p>
@@ -169,7 +178,7 @@ export default function AlumniChat() {
                             </div>
                           ) : (
                             <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center font-bold text-xs">
-                              {activeContact.fromId?.charAt(0).toUpperCase() || 'S'}
+                              {getOtherId(activeContact)?.charAt(0).toUpperCase() || 'U'}
                             </div>
                           )}
                         </div>
@@ -197,7 +206,7 @@ export default function AlumniChat() {
                 <form onSubmit={handleSendMessage} className="flex items-center gap-3 bg-gray-50 dark:bg-gray-700/50 p-2 rounded-2xl border border-gray-200 dark:border-gray-600 focus-within:ring-2 focus-within:ring-primary focus-within:border-transparent transition-all shadow-sm">
                   <input 
                     type="text" 
-                    placeholder={`Reply to Student ${activeContact.fromId?.slice(0, 6)}...`}
+                    placeholder={`Reply to User ${getOtherId(activeContact)?.slice(0, 6)}...`}
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
                     className="flex-1 bg-transparent px-4 py-2 outline-none text-text dark:text-white placeholder:text-gray-400"
@@ -224,6 +233,12 @@ export default function AlumniChat() {
         </div>
 
       </div>
+
+      <MessageAdminModal 
+        isOpen={showAdminModal} 
+        onClose={() => setShowAdminModal(false)} 
+        role="alumni" 
+      />
     </DashboardLayout>
   );
 }

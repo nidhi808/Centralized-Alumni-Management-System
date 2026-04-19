@@ -3,6 +3,7 @@ import { useAuth } from '../../context/AuthContext';
 import FacultyLayout from '../../components/faculty/FacultyLayout';
 import { useToast } from '../../components/ui/Toast';
 import { subscribeToConnections, subscribeToMessages, sendMessage } from '../../services/facultyService';
+import MessageAdminModal from '../../components/MessageAdminModal';
 import {
   FaComments, FaPaperPlane, FaSpinner, FaUser, FaCircle
 } from 'react-icons/fa';
@@ -15,6 +16,7 @@ export default function FacultyChatHub() {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [sending, setSending] = useState(false);
+  const [showAdminModal, setShowAdminModal] = useState(false);
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -25,9 +27,12 @@ export default function FacultyChatHub() {
     return () => unsub();
   }, [currentUser]);
 
+  const getOtherId = (contact) => contact.fromId === currentUser?.uid ? contact.toId : contact.fromId;
+
   useEffect(() => {
     if (!selectedChat) return;
-    const chatId = [currentUser.uid, selectedChat.toId].sort().join('_');
+    const otherId = getOtherId(selectedChat);
+    const chatId = [currentUser.uid, otherId].sort().join('_');
     const unsub = subscribeToMessages(chatId, setMessages);
     return () => unsub();
   }, [selectedChat, currentUser]);
@@ -41,7 +46,8 @@ export default function FacultyChatHub() {
     if (!inputText.trim() || !selectedChat) return;
     setSending(true);
     try {
-      const chatId = [currentUser.uid, selectedChat.toId].sort().join('_');
+      const otherId = getOtherId(selectedChat);
+      const chatId = [currentUser.uid, otherId].sort().join('_');
       await sendMessage(chatId, currentUser.uid, inputText.trim());
       setInputText('');
     } catch (err) {
@@ -64,10 +70,16 @@ export default function FacultyChatHub() {
       <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm overflow-hidden flex h-[calc(100vh-220px)] min-h-[500px]">
         {/* Contacts Sidebar */}
         <div className="w-80 border-r border-gray-100 dark:border-gray-700 flex flex-col shrink-0">
-          <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700">
+          <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
             <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <FaComments className="text-[#086490]" /> Conversations
             </h3>
+            <button 
+              onClick={() => setShowAdminModal(true)}
+              className="text-[10px] bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 px-2 py-1 rounded-full font-bold transition-colors"
+            >
+              Contact Admin
+            </button>
           </div>
           <div className="flex-1 overflow-y-auto">
             {connections.length === 0 ? (
@@ -86,13 +98,13 @@ export default function FacultyChatHub() {
                 >
                   <div className="relative">
                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#086490] to-cyan-400 flex items-center justify-center text-white font-bold text-sm">
-                      {conn.toId?.charAt(0).toUpperCase() || 'A'}
+                      {conn.otherName?.charAt(0).toUpperCase() || 'U'}
                     </div>
                     <FaCircle className="absolute -bottom-0.5 -right-0.5 text-emerald-400 text-[8px]" />
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                      Alumnus {conn.toId?.slice(0, 6)}
+                      {conn.otherName || 'Unknown User'}
                     </p>
                     <p className="text-xs text-gray-400 truncate">Click to chat</p>
                   </div>
@@ -119,10 +131,10 @@ export default function FacultyChatHub() {
               {/* Chat Header */}
               <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-700 flex items-center gap-3 bg-gray-50 dark:bg-gray-900/50">
                 <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#086490] to-cyan-400 flex items-center justify-center text-white font-bold text-sm">
-                  {selectedChat.toId?.charAt(0).toUpperCase() || 'A'}
+                  {selectedChat.otherName?.charAt(0).toUpperCase() || 'U'}
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-gray-900 dark:text-white">Alumnus {selectedChat.toId?.slice(0, 6)}</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">{selectedChat.otherName || 'Unknown User'}</p>
                   <div className="flex items-center gap-1.5 text-xs text-emerald-500">
                     <FaCircle size={6} /> Online
                   </div>
@@ -174,6 +186,12 @@ export default function FacultyChatHub() {
           )}
         </div>
       </div>
+
+      <MessageAdminModal 
+        isOpen={showAdminModal} 
+        onClose={() => setShowAdminModal(false)} 
+        role="faculty" 
+      />
     </FacultyLayout>
   );
 }

@@ -2,7 +2,7 @@ import { db } from '../firebase';
 import {
   collection, addDoc, getDocs, getDoc, doc, updateDoc,
   query, where, orderBy, onSnapshot, serverTimestamp, deleteDoc,
-  setDoc, arrayUnion
+  setDoc, arrayUnion, or
 } from 'firebase/firestore';
 
 // ─── STATS ───────────────────────────────────────────────
@@ -183,11 +183,23 @@ export async function sendConnectionRequest(fromId, toId) {
 export function subscribeToConnections(userId, callback) {
   const q = query(
     collection(db, 'connections'),
-    where('fromId', '==', userId)
+    or(where('fromId', '==', userId), where('toId', '==', userId))
   );
-  return onSnapshot(q, (snap) => {
+  return onSnapshot(q, async (snap) => {
     const conns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    callback(conns);
+    
+    // Fetch user details for each connection to get the display name
+    const connsWithNames = await Promise.all(conns.map(async (conn) => {
+       const otherId = conn.fromId === userId ? conn.toId : conn.fromId;
+       const userSnap = await getDoc(doc(db, 'users', otherId));
+       if (userSnap.exists()) {
+           const userData = userSnap.data();
+           return { ...conn, otherName: userData.name || userData.displayName || 'Unknown User' };
+       }
+       return { ...conn, otherName: 'Unknown User' };
+    }));
+    
+    callback(connsWithNames);
   });
 }
 
