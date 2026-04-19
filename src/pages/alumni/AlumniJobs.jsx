@@ -599,6 +599,115 @@ export default function AlumniJobs() {
                 )}
             </div>
 
+            {/* Post Job Dialog */}
+            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} title="Post New Opportunity" maxWidth="max-w-2xl">
+                <form onSubmit={handlePostJob} className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Job Title *</label>
+                            <input 
+                                type="text" 
+                                required 
+                                value={form.title} 
+                                onChange={e => setForm(p => ({ ...p, title: e.target.value }))} 
+                                placeholder="e.g. Senior Frontend Developer" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Company Name *</label>
+                            <input 
+                                type="text" 
+                                required 
+                                value={form.company} 
+                                onChange={e => setForm(p => ({ ...p, company: e.target.value }))} 
+                                placeholder="e.g. Google, Tech Mahindra" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Job Type</label>
+                            <select 
+                                value={form.type} 
+                                onChange={e => setForm(p => ({ ...p, type: e.target.value }))} 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all"
+                            >
+                                {jobTypes.map(t => <option key={t} value={t}>{t}</option>)}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Location</label>
+                            <input 
+                                type="text" 
+                                value={form.location} 
+                                onChange={e => setForm(p => ({ ...p, location: e.target.value }))} 
+                                placeholder="e.g. Mumbai, Remote" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Salary Range</label>
+                            <input 
+                                type="text" 
+                                value={form.salary} 
+                                onChange={e => setForm(p => ({ ...p, salary: e.target.value }))} 
+                                placeholder="e.g. 12 LPA, 80k/month" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Job Description *</label>
+                        <textarea 
+                            rows={3} 
+                            required 
+                            value={form.description} 
+                            onChange={e => setForm(p => ({ ...p, description: e.target.value }))} 
+                            placeholder="Briefly describe the role and responsibilities..." 
+                            className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all resize-none" 
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Experience Level</label>
+                            <input 
+                                type="text" 
+                                value={form.experience} 
+                                onChange={e => setForm(p => ({ ...p, experience: e.target.value }))} 
+                                placeholder="e.g. 2+ years, Freshers" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                        <div>
+                            <label className="block text-xs font-bold text-gray-700 dark:text-gray-300 uppercase mb-1">Required Skills</label>
+                            <input 
+                                type="text" 
+                                value={form.skills} 
+                                onChange={e => setForm(p => ({ ...p, skills: e.target.value }))} 
+                                placeholder="e.g. React, Node.js, AWS (comma separated)" 
+                                className="w-full px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary outline-none transition-all" 
+                            />
+                        </div>
+                    </div>
+
+                    <div className="flex justify-end gap-3 pt-6 border-t border-gray-100 dark:border-gray-700 mt-2">
+                        <button type="button" onClick={() => setDialogOpen(false)} className="px-6 py-2.5 rounded-xl text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 font-semibold transition-colors">Cancel</button>
+                        <button 
+                            type="submit" 
+                            disabled={submitting} 
+                            className="px-8 py-2.5 rounded-xl bg-primary text-white font-bold shadow-lg shadow-primary/20 hover:bg-primary-dark transition-all disabled:opacity-50 flex items-center gap-2"
+                        >
+                            {submitting ? <FaSpinner className="animate-spin" /> : <FaPlus size={14} />} Post Job
+                        </button>
+                    </div>
+                </form>
+            </Dialog>
+
             {/* Application Modal */}
             <Dialog open={applyModalOpen} onClose={() => setApplyModalOpen(false)} title={`Apply: ${selectedJob?.title}`} maxWidth="max-w-lg">
                 <form onSubmit={submitApplication} className="space-y-4">
