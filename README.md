@@ -1,4 +1,4 @@
-# 🎓 Centralized Alumni Management System
+# 🎓 AlumniConneXIE: Centralized Alumni Management System
 
 <div align="center">
 
@@ -6,11 +6,11 @@
 ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
+![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)
 
-**A comprehensive, modern web platform that bridges students, faculty, alumni, and administrators into one unified ecosystem.**
+**A high-fidelity, hackathon-winning platform bridging students, faculty, alumni, and administrators for Xavier Institute of Engineering.**
 
-[Features](#-key-features) · [Tech Stack](#️-tech-stack) · [Getting Started](#-getting-started) · [Project Structure](#-project-structure) · [Screenshots](#-screenshots) · [Contributing](#-contributing)
+[Features](#-key-features) · [Tech Stack](#️-tech-stack) · [Getting Started](#-getting-started) · [Project Structure](#-project-structure) · [Architecture](#-architecture)
 
 </div>
 
@@ -18,47 +18,38 @@
 
 ## 📌 Overview
 
-The **Centralized Alumni Management System** is a full-stack web application designed to eliminate the silos between an institution's key stakeholders. Rather than siloed portals for just alumni or just admins, this platform creates a living, breathing 4-way ecosystem — connecting **Students**, **Faculty**, **Alumni**, and **Administrators** in real time.
+**AlumniConneXIE** is a premium, full-stack ecosystem designed to eliminate silos within the Xavier Institute of Engineering community. Built with a "Mobile-First & High-Fidelity" philosophy, it provides a seamless 4-way integration between Students, Faculty, Alumni, and Administrators.
 
-From career mentorship and job postings to institutional giving and event management, everything happens in one seamless, beautifully animated interface.
+From real-time mentorship chat to global location tracking, every feature is wrapped in a modern **Glassmorphic UI** that feels premium and responsive.
 
 ---
 
 ## ✨ Key Features
 
-### 👨‍🎓 Students
-- **Networking & Mentorship** — Connect directly with alumni for career guidance
-- **Job & Internship Board** — Browse opportunities posted by alumni and curated by admins
-- **Success Feed** — Get inspired by real alumni milestones and career stories
-- **Events** — Stay updated on upcoming workshops, seminars, and networking events
+### 🌍 Global Alumni Map
+- **Live Tracking** — Visualize the global footprint of XIE alumni.
+- **Interactive Clusters** — Deep-dive into specific cities to see where graduates are working (Google, Microsoft, Amazon, etc.).
+- **Synchronized Data** — Map locations are tied directly to the live alumni directory.
 
-### 🎓 Alumni
-- **Donations** — Make secure contributions with automated, downloadable PDF receipts
-- **Share Success** — Post career milestones to a dynamic vertical feed that inspires students
-- **Job Posting** — Share exclusive job and internship openings with the student community
+### 💬 Real-Time Mentorship Hub
+- **1-to-1 Chat** — Secure, real-time messaging between Students/Faculty and Alumni.
+- **Connection Workflow** — Request-and-Accept system to maintain professional boundaries.
+- **Optimistic UI** — Instant message updates with smooth animations via Framer Motion.
 
-### 👨‍🏫 Faculty
-- **Event Management** — View departmental events, RSVP, and receive unique QR code tickets
-- **Student Support** — Engage with the community and track alumni progress
-- **Helpdesk** — Dedicated support channel for academic and administrative queries
+### 🛡️ Verified Alumni Directory
+- **Advanced Filtering** — Search by batch, department, company, or skills.
+- **Direct Connect** — Instant mentorship request system from within the directory cards.
+- **Admin Verification** — Ensuring only authentic alumni can post jobs and success stories.
 
-### 🛡️ Administrators
-- **Analytics Dashboard** — High-level overview of platform activity and metrics
-- **User Management** — Review, approve, and manage registrations for all roles
-- **Content Moderation** — Approve job postings and success stories before they go live
-- **Donation Tracking** — Monitor institutional giving campaigns in real time
-- **Announcements** — Broadcast institution-wide or role-specific messages
+### 🔐 Multi-Provider Auth
+- **LinkedIn Social Login** — Professional onboarding via LinkedIn OIDC.
+- **Role-Based Access (RBAC)** — Distinct dashboards for Student, Alumni, Faculty, and Admin.
+- **Document Verification** — Secure ID card upload for student registration.
 
----
-
-## 🌟 What Makes It Unique
-
-| Feature | Description |
-|---|---|
-| **4-Way Ecosystem** | Unlike traditional portals, this platform actively integrates Faculty and Students alongside Alumni and Admins |
-| **Instant PDF Receipts** | Automated donation receipts generated on the fly using `html2canvas` + `jsPDF` |
-| **Real-Time Sync** | Firebase Firestore ensures all updates (approvals, announcements, jobs) reflect instantly across clients |
-| **Modern UI/UX** | Built with Tailwind CSS and Framer Motion for a premium, animated, responsive experience |
+### 💰 Giving & Events
+- **Transparent Donations** — Secure payment tracking with automated PDF receipts.
+- **Success Feed** — A LinkedIn-style vertical feed of alumni career milestones.
+- **Faculty Events** — RSVP system with QR code generation for campus entry.
 
 ---
 
@@ -66,157 +57,65 @@ From career mentorship and job postings to institutional giving and event manage
 
 | Layer | Technology |
 |---|---|
-| **Frontend** | React 19, Vite |
-| **Styling** | Tailwind CSS |
+| **Frontend** | React 19 (Vite), Tailwind CSS |
 | **Animations** | Framer Motion |
-| **Auth & Database** | Firebase Authentication, Firestore |
-| **File Storage** | Firebase Storage |
-| **Data Visualization** | Recharts |
-| **Maps** | Leaflet |
-| **PDF Generation** | html2canvas, jsPDF |
+| **Auth** | Firebase Auth (Google, Facebook, LinkedIn OIDC) |
+| **Database** | Firebase Firestore (Real-time listeners) |
+| **Maps** | Leaflet.js + React-Leaflet |
+| **Storage** | Firebase Storage |
+| **Utilities** | Lucide Icons, React Icons, Canvas-Confetti |
 
 ---
 
 ## 🚀 Getting Started
 
 ### Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-- [Node.js](https://nodejs.org/) `v18` or higher
-- `npm` or `yarn`
-- A [Firebase](https://firebase.google.com/) project with the following services enabled:
-  - **Authentication**
-  - **Firestore Database**
-  - **Storage**
+- [Node.js](https://nodejs.org/) `v18+`
+- A Firebase project with Auth, Firestore, and Storage enabled.
 
 ### Installation
 
-**1. Clone the repository**
+1. **Clone & Install**
+   ```bash
+   git clone https://github.com/nidhi808/Centralized-Alumni-Management-System.git
+   npm install
+   ```
 
-```bash
-git clone https://github.com/nidhi808/Centralized-Alumni-Management-System.git
-cd Centralized-Alumni-Management-System
-```
+2. **Environment Setup**
+   Create a `.env` file with your Firebase config:
+   ```env
+   VITE_FIREBASE_API_KEY=...
+   VITE_FIREBASE_AUTH_DOMAIN=...
+   VITE_FIREBASE_PROJECT_ID=...
+   VITE_FIREBASE_STORAGE_BUCKET=...
+   VITE_FIREBASE_MESSAGING_SENDER_ID=...
+   VITE_FIREBASE_APP_ID=...
+   ```
 
-**2. Install dependencies**
-
-```bash
-npm install
-```
-
-**3. Configure environment variables**
-
-Create a `.env` file in the root directory (alongside `package.json`) and add your Firebase credentials:
-
-```env
-VITE_FIREBASE_API_KEY=your_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_auth_domain
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_storage_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_messaging_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
-```
-
-> ⚠️ **Important:** Never commit your `.env` file to version control. It's already included in `.gitignore`.
-
-**4. Start the development server**
-
-```bash
-npm run dev
-```
-
-**5. Open in browser**
-
-Navigate to the local URL shown in your terminal (typically `http://localhost:5173`).
+3. **Run Dev**
+   ```bash
+   npm run dev
+   ```
 
 ---
 
 ## 📁 Project Structure
 
 ```
-Centralized-Alumni-Management-System/
-├── public/                  # Static assets
-├── src/
-│   ├── assets/              # Images, icons, and media
-│   ├── components/          # Reusable UI components
-│   ├── pages/               # Role-based page views
-│   │   ├── admin/           # Admin dashboard & management
-│   │   ├── alumni/          # Alumni portal
-│   │   ├── faculty/         # Faculty portal
-│   │   └── student/         # Student portal
-│   ├── firebase/            # Firebase config & service utilities
-│   ├── context/             # React context (auth, roles, etc.)
-│   ├── hooks/               # Custom React hooks
-│   └── main.jsx             # App entry point
-├── .env                     # Environment variables (not committed)
-├── .gitignore
-├── index.html
-├── package.json
-├── tailwind.config.js
-└── vite.config.js
+src/
+├── components/          # Layouts, Sidebar, Map, Modals
+├── context/             # AuthContext, ThemeProvider
+├── data/                # Mock data & global constants
+├── services/            # Firestore listeners, API calls
+├── pages/
+│   ├── admin/           # Admin Control Panel
+│   ├── alumni/          # Portal & Networking
+│   ├── faculty/         # Directory & Events
+│   └── student/         # Mentorship & Jobs
 ```
-
----
-
-## 👥 User Roles
-
-The system is built on a **Role-Based Access Control (RBAC)** model with four distinct roles:
-
-```
-┌─────────────────────────────────────────────────────────┐
-│                     Platform Users                      │
-├──────────┬──────────────┬──────────┬────────────────────┤
-│  Admin   │    Alumni    │ Faculty  │      Student       │
-│          │              │          │                    │
-│ Full     │ Donate       │ Events   │ Browse Jobs        │
-│ Control  │ Post Jobs    │ RSVP     │ Connect w/ Alumni  │
-│          │ Share Stories│ Helpdesk │ View Feed          │
-└──────────┴──────────────┴──────────┴────────────────────┘
-```
-
-Upon registration or login, users are automatically routed to their personalized dashboards based on their assigned role.
-
----
-
-## 🧪 Available Scripts
-
-| Command | Description |
-|---|---|
-| `npm run dev` | Start the development server |
-| `npm run build` | Build for production |
-| `npm run preview` | Preview the production build locally |
-| `npm run lint` | Run ESLint |
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome! To get started:
-
-1. Fork the repository
-2. Create a new branch: `git checkout -b feature/your-feature-name`
-3. Make your changes and commit: `git commit -m 'Add some feature'`
-4. Push to the branch: `git push origin feature/your-feature-name`
-5. Open a Pull Request
-
-Please ensure your code follows the existing style and that all components are responsive.
-
----
-
-## 📄 License
-
-This project is licensed under the **MIT License**. See the [LICENSE](LICENSE) file for details.
-
----
-
-## 📬 Contact
-
-For questions, issues, or feature requests, please open an [issue](https://github.com/nidhi808/Centralized-Alumni-Management-System/issues) on GitHub.
 
 ---
 
 <div align="center">
-  Made with ❤️ for institutions that believe in the power of community.
+  Made with ❤️ for the Xavier Institute of Engineering Community.
 </div>
