@@ -17,16 +17,16 @@ export default function Navbar() {
 
     return (
         <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg border-b border-gray-100 dark:border-gray-800 shadow-sm">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="w-full px-4 sm:px-6 lg:px-8">
                 <div className="flex items-center justify-between h-16">
                     {/* Logo */}
                     <a href="#home" className="flex items-center gap-3 group">
-                        <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-primary-light flex items-center justify-center shadow-md group-hover:shadow-lg transition-all duration-300 group-hover:-translate-y-0.5">
-                            <FaGraduationCap className="text-white text-2xl" />
+                        <div className="w-11 h-11 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shadow-md group-hover:shadow-lg transition-all duration-300 group-hover:-translate-y-0.5 overflow-hidden border border-gray-100 dark:border-gray-700">
+                            <img src="/logo.jpeg" alt="University Logo" className="w-full h-full object-contain p-1" />
                         </div>
                         <div className="flex flex-col justify-center">
                             <span className="text-xl font-extrabold text-primary dark:text-white tracking-tight leading-none mb-[3px]">
-                                AlumniConnect
+                                AlumniConneXIE
                             </span>
                             <span className="text-[11px] text-primary/70 dark:text-blue-400/80 font-bold tracking-[0.2em] uppercase leading-none">
                                 University Portal

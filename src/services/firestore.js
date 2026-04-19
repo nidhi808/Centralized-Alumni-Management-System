@@ -192,6 +192,6 @@ export const fetchOrSeedCollection = async (collectionName, seedData) => {
     }
 };
 
-export const getTopAlumni = () => fetchOrSeedCollection('topAlumni', topAlumni);
+export const getTopAlumni = async () => topAlumni;
 export const getGalleryImages = () => fetchOrSeedCollection('gallery', galleryImages);
-export const getAlumniLocations = () => fetchOrSeedCollection('alumniLocations', alumniLocations);
+export const getAlumniLocations = async () => alumniLocations;
