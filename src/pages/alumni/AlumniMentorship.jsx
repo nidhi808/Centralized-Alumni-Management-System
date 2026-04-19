@@ -261,7 +261,7 @@ export default function AlumniMentorship() {
                       </div>
                       <h3 className="text-xl font-bold text-text dark:text-white mb-2">No incoming requests</h3>
                       <p className="text-text-muted max-w-md mx-auto">
-                        When a student requests your mentorship, it will appear right here.
+                        When a student or faculty requests your mentorship, it will appear right here.
                       </p>
                    </div>
                  ) : (
@@ -275,10 +275,10 @@ export default function AlumniMentorship() {
                         >
                           <div className="flex items-start gap-4 mb-6">
                              <div className="w-14 h-14 rounded-full bg-gradient-to-br from-primary to-blue-400 flex items-center justify-center text-white font-bold shadow-md shrink-0">
-                               {req.fromId?.charAt(0).toUpperCase() || 'S'}
+                               {req.fromRole === 'faculty' ? 'F' : 'S'}
                              </div>
                              <div>
-                               <h4 className="font-bold text-lg text-text dark:text-white">Student {req.fromId?.slice(0, 6)}</h4>
+                               <h4 className="font-bold text-lg text-text dark:text-white">{req.fromRole === 'faculty' ? 'Faculty' : 'Student'} {req.fromId?.slice(0, 6)}</h4>
                                <p className="text-sm text-text-muted mt-1">Requested your mentorship</p>
                                <span className="text-xs font-semibold px-2.5 py-1 bg-yellow-100 text-yellow-700 rounded-full inline-block mt-3">Pending</span>
                              </div>
@@ -331,10 +331,10 @@ export default function AlumniMentorship() {
                           className="bg-white dark:bg-gray-800 rounded-2xl p-6 border border-emerald-100 dark:border-emerald-900/30 shadow-sm flex items-center gap-4 border-l-4 border-l-emerald-500"
                         >
                           <div className="w-14 h-14 rounded-full bg-gradient-to-br from-emerald-400 to-teal-500 flex items-center justify-center text-white font-bold shadow-md shrink-0">
-                             {req.fromId?.charAt(0).toUpperCase() || 'S'}
+                             {req.fromRole === 'faculty' ? 'F' : 'S'}
                           </div>
                           <div>
-                             <h4 className="font-bold text-lg text-text dark:text-white">Student {req.fromId?.slice(0, 6)}</h4>
+                             <h4 className="font-bold text-lg text-text dark:text-white">{req.fromRole === 'faculty' ? 'Faculty' : 'Student'} {req.fromId?.slice(0, 6)}</h4>
                              <p className="text-sm text-text-muted mt-1">Active Mentoring Connection</p>
                           </div>
                         </motion.div>

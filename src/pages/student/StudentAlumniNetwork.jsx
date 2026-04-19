@@ -30,7 +30,7 @@ export default function StudentAlumniNetwork() {
   const handleConnect = async (id) => {
     setConnectingId(id);
     try {
-      await sendConnectionRequest(currentUser.uid, id);
+      await sendConnectionRequest(currentUser.uid, id, 'student');
       addToast('Mentorship request sent successfully!', 'success');
     } catch (err) {
       console.error(err);

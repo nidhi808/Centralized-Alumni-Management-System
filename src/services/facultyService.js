@@ -171,10 +171,11 @@ export function subscribeToDeptAlumni(dept, callback) {
 }
 
 // ─── CONNECTIONS ─────────────────────────────────────────
-export async function sendConnectionRequest(fromId, toId) {
+export async function sendConnectionRequest(fromId, toId, fromRole = 'student') {
   return addDoc(collection(db, 'connections'), {
     fromId,
     toId,
+    fromRole,
     status: 'pending',
     createdAt: serverTimestamp(),
   });

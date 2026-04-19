@@ -41,7 +41,7 @@ export default function FacultyAlumniDirectory() {
 
   const handleConnect = async (alumniId) => {
     try {
-      await sendConnectionRequest(currentUser.uid, alumniId);
+      await sendConnectionRequest(currentUser.uid, alumniId, 'faculty');
       addToast('Connection request sent! 🤝', 'success');
     } catch (err) {
       console.error(err);
