@@ -32,11 +32,11 @@ export default function Footer() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
                     {/* Branding */}
                     <div>
-                        <div className="flex items-center gap-2 mb-4">
-                            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary-light flex items-center justify-center shadow-md">
-                                <FaGraduationCap className="text-white text-lg" />
+                        <div className="flex items-center gap-3 mb-4 group">
+                            <div className="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shadow-md overflow-hidden border border-gray-100 dark:border-gray-700">
+                                <img src="/logo.jpeg" alt="Logo" className="w-full h-full object-contain p-1" />
                             </div>
-                            <span className="text-lg font-bold text-primary dark:text-white">AlumniConnect</span>
+                            <span className="text-xl font-extrabold text-primary dark:text-white tracking-tight">AlumniConneXIE</span>
                         </div>
                         <p className="text-sm text-text-muted dark:text-gray-400 leading-relaxed">
                             Building a vibrant community of graduates, fostering connections, and empowering the next generation of leaders.
@@ -96,17 +96,17 @@ export default function Footer() {
                         <ul className="space-y-3">
                             <li className="flex items-start gap-2.5 text-sm text-text-muted dark:text-gray-400">
                                 <FiMapPin size={16} className="mt-0.5 shrink-0 text-primary dark:text-blue-400" />
-                                123 University Avenue, Cambridge, MA 02139
+                                Mahim Causeway, Mumbai, Maharashtra 400016
                             </li>
                             <li className="flex items-center gap-2.5 text-sm text-text-muted dark:text-gray-400">
                                 <FiMail size={16} className="shrink-0 text-primary dark:text-blue-400" />
-                                <a href="mailto:alumni@university.edu" className="hover:text-primary dark:hover:text-blue-400 transition-colors">
-                                    alumni@university.edu
+                                <a href="mailto:info@xavier.ac.in" className="hover:text-primary dark:hover:text-blue-400 transition-colors">
+                                    info@xavier.ac.in
                                 </a>
                             </li>
                             <li className="flex items-center gap-2.5 text-sm text-text-muted dark:text-gray-400">
                                 <FiPhone size={16} className="shrink-0 text-primary dark:text-blue-400" />
-                                +1 (617) 555-0192
+                                +91 22 2446 0359
                             </li>
                         </ul>
                     </div>

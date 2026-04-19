@@ -112,11 +112,11 @@ export default function RoleLogin() {
         <div className="min-h-screen bg-surface dark:bg-gray-950 flex flex-col">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4">
-                <a href="/" className="flex items-center gap-2">
-                    <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-primary to-primary-light flex items-center justify-center shadow-md">
-                        <FaGraduationCap className="text-white text-lg" />
+                <a href="/" className="flex items-center gap-3 group">
+                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shadow-md overflow-hidden border border-gray-100 dark:border-gray-700">
+                        <img src="/logo.jpeg" alt="Logo" className="w-full h-full object-contain p-1" />
                     </div>
-                    <span className="text-lg font-bold text-primary dark:text-white">AlumniConnect</span>
+                    <span className="text-xl font-extrabold text-primary dark:text-white tracking-tight">AlumniConneXIE</span>
                 </a>
                 <ThemeToggle />
             </div>

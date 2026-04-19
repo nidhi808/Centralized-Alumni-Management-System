@@ -5,7 +5,7 @@ import { useToast } from '../../components/ui/Toast';
 import { subscribeToDeptAlumni, sendConnectionRequest, subscribeToConnections } from '../../services/facultyService';
 import {
   FaSearch, FaUserGraduate, FaSpinner, FaEnvelope,
-  FaBriefcase, FaLinkedin, FaUserPlus, FaCheckCircle
+  FaBriefcase, FaLinkedin, FaUserPlus, FaCheckCircle, FaComments
 } from 'react-icons/fa';
 
 export default function FacultyAlumniDirectory() {
@@ -36,8 +36,8 @@ export default function FacultyAlumniDirectory() {
     (a.company || '').toLowerCase().includes(search.toLowerCase())
   );
 
-  const isConnected = (alumniId) =>
-    connections.some(c => c.toId === alumniId);
+  const getConnection = (alumniId) =>
+    connections.find(c => (c.toId === alumniId && c.fromId === currentUser.uid) || (c.fromId === alumniId && c.toId === currentUser.uid));
 
   const handleConnect = async (alumniId) => {
     try {
@@ -138,24 +138,34 @@ export default function FacultyAlumniDirectory() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center gap-2 justify-end">
-                        {isConnected(alumnus.id) ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                            <FaCheckCircle size={12} /> Connected
-                          </span>
-                        ) : (
-                          <button
-                            onClick={() => handleConnect(alumnus.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#086490] hover:bg-[#086490]/10 rounded-lg transition-colors"
-                          >
-                            <FaUserPlus size={12} /> Connect
-                          </button>
-                        )}
-                        <a
-                          href={`/faculty/chat?with=${alumnus.id}`}
-                          className="p-1.5 rounded-lg text-gray-400 hover:text-[#086490] hover:bg-[#086490]/10 transition-colors"
-                        >
-                          <FaLinkedin size={14} />
-                        </a>
+                        {(() => {
+                          const conn = getConnection(alumnus.id);
+                          if (conn?.status === 'accepted') {
+                            return (
+                              <a
+                                href="/faculty/chat"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-50 text-emerald-600 hover:bg-emerald-100 rounded-lg transition-colors"
+                              >
+                                <FaComments size={12} /> Message
+                              </a>
+                            );
+                          }
+                          if (conn?.status === 'pending') {
+                            return (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-600 bg-amber-50 rounded-lg">
+                                <FaSpinner className="animate-spin" size={12} /> Requested
+                              </span>
+                            );
+                          }
+                          return (
+                            <button
+                              onClick={() => handleConnect(alumnus.id)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-[#086490]/10 text-[#086490] hover:bg-[#086490] hover:text-white rounded-lg transition-all"
+                            >
+                              <FaUserPlus size={12} /> Connect
+                            </button>
+                          );
+                        })()}
                       </div>
                     </td>
                   </tr>

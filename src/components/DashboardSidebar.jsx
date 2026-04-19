@@ -53,11 +53,11 @@ export default function DashboardSidebar({ role }) {
     return (
         <aside className="w-64 bg-card dark:bg-gray-800 border-r border-gray-100 dark:border-gray-700 h-screen sticky top-0 flex flex-col hidden md:flex">
             <div className="p-6 pb-2">
-                <a href="/" className="flex items-center gap-2 mb-8">
-                    <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary to-primary-light flex items-center justify-center shadow-md">
-                        <FaGraduationCap className="text-white text-sm" />
+                <a href="/" className="flex items-center gap-3 mb-8 group">
+                    <div className="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shadow-md overflow-hidden border border-gray-100 dark:border-gray-700">
+                        <img src="/logo.jpeg" alt="Logo" className="w-full h-full object-contain p-1" />
                     </div>
-                    <span className="text-lg font-bold text-primary dark:text-white">AlumniConnect</span>
+                    <span className="text-xl font-extrabold text-primary dark:text-white tracking-tight">AlumniConneXIE</span>
                 </a>
 
                 <div className="flex items-center gap-3 px-2 py-4 border-b border-gray-100 dark:border-gray-700 mb-4">
