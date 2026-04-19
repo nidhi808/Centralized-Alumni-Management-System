@@ -67,35 +67,55 @@ From real-time mentorship chat to global location tracking, every feature is wra
 
 ---
 
-## 🚀 Getting Started
+## 🚀 How to Run the Project
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) `v18+`
-- A Firebase project with Auth, Firestore, and Storage enabled.
+Follow these simple steps to get the platform running locally:
 
-### Installation
+### 1. Installation
+Ensure you have [Node.js](https://nodejs.org/) installed, then run:
+```bash
+# Install dependencies
+npm install
+```
 
-1. **Clone & Install**
-   ```bash
-   git clone https://github.com/nidhi808/Centralized-Alumni-Management-System.git
-   npm install
-   ```
+### 2. Configuration
+Create a `.env` file in the root directory and paste your Firebase configuration:
+```env
+VITE_FIREBASE_API_KEY=your_key
+VITE_FIREBASE_AUTH_DOMAIN=your_domain
+VITE_FIREBASE_PROJECT_ID=your_id
+VITE_FIREBASE_STORAGE_BUCKET=your_bucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_app_id
+```
 
-2. **Environment Setup**
-   Create a `.env` file with your Firebase config:
-   ```env
-   VITE_FIREBASE_API_KEY=...
-   VITE_FIREBASE_AUTH_DOMAIN=...
-   VITE_FIREBASE_PROJECT_ID=...
-   VITE_FIREBASE_STORAGE_BUCKET=...
-   VITE_FIREBASE_MESSAGING_SENDER_ID=...
-   VITE_FIREBASE_APP_ID=...
-   ```
+### 3. Launch
+```bash
+# Start the development server
+npm run dev
+```
+The app will be available at `http://localhost:5173`.
 
-3. **Run Dev**
-   ```bash
-   npm run dev
-   ```
+---
+
+## 🌟 Our Best Features
+
+What sets **AlumniConneXIE** apart? Here are our top-tier highlights:
+
+### 1. **Premium Glassmorphic UI/UX**
+A futuristic, clean, and responsive design that uses semi-transparent layers and vibrant gradients. It’s not just an app; it’s an experience.
+
+### 2. **Real-Time Global Networking Map**
+A live, interactive map that tracks where XIE alumni are located across the world. It provides instant visual proof of the institute's global reach and impact.
+
+### 3. **Smart Mentorship Chat System**
+A secure, request-based messaging platform. Students and Faculty can browse the directory and request mentorship with a single click, unlocking a real-time chat room once connected.
+
+### 4. **One-Click Professional Onboarding**
+Integration with LinkedIn Social Auth ensures that alumni can join the platform in seconds, pulling their professional profile details automatically.
+
+### 5. **Automated Donation & Receipting**
+Alumni can support the institute via secure donation portals and instantly download professional PDF receipts generated on the fly.
 
 ---
 
