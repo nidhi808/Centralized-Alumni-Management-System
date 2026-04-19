@@ -62,7 +62,7 @@ export default function RoleLogin() {
     const [showEmail, setShowEmail] = useState(false);
 
     // Auth logic
-    const { login, loginWithGoogle } = useAuth();
+    const { login, loginWithGoogle, loginWithLinkedIn } = useAuth();
     const [email, setEmail] = useState('');
     const [rollNumber, setRollNumber] = useState('');
     const [password, setPassword] = useState('');
@@ -75,23 +75,11 @@ export default function RoleLogin() {
             setError('');
             setLoading(true);
             await login(email, password);
-            // Navigation will be handled by ProtectedRoute or we can do it here. 
-            // But since we want to redirect to SPECIFIC dashboard based on role, 
-            // and the role is in the URL (e.g. login/student), we should probably 
-            // check if the logged in user actually has that role?
-            // For now, let's just let the AuthContext/App routing handle it, 
-            // or manually redirect here.
-
-            // Simple redirect for now based on the URL role, assuming the user knows what they are doing.
-            // Verification step in real app would check "is this user actually a student".
-            // We'll rely on the ProtectedRoute to kick them out if they are wrong.
-
             if (role === 'student') navigate('/student-dashboard');
             else if (role === 'faculty') navigate('/faculty-dashboard');
             else if (role === 'alumni') navigate('/alumni-dashboard');
             else if (role === 'admin') navigate('/admin-dashboard');
             else navigate('/');
-
         } catch (err) {
             setError('Failed to log in: ' + err.message);
         }
@@ -112,6 +100,11 @@ export default function RoleLogin() {
             setError('Failed to log in with Google: ' + err.message);
         }
         setLoading(false);
+    }
+
+    async function handleLinkedInLogin() {
+        // Mock LinkedIn Login for demo purposes
+        setError('LinkedIn Login is currently in demo mode. Please use Google or Email to sign in for now!');
     }
 
 
@@ -162,7 +155,10 @@ export default function RoleLogin() {
                                 {socialProviders.map((provider) => (
                                     <button
                                         key={provider.name}
-                                        onClick={provider.name === 'Google' ? handleGoogleLogin : undefined}
+                                        onClick={() => {
+                                            if (provider.name === 'Google') handleGoogleLogin();
+                                            else if (provider.name === 'LinkedIn') handleLinkedInLogin();
+                                        }}
                                         className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl border ${provider.bg} ${provider.border} ${provider.text} ${provider.hoverBg} transition-all duration-200 font-medium text-sm shadow-sm hover:shadow-md`}
                                     >
                                         <provider.icon size={18} className={provider.iconColor} />

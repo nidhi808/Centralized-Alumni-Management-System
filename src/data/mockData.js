@@ -129,12 +129,12 @@ export const topAlumni = [
 ];
 
 export const alumniLocations = [
-    { id: 1, name: 'Awab Fakih', position: 'Entrepreneur & Engineer', lat: 19.0760, lng: 72.8777, city: 'Mumbai, India' },
-    { id: 2, name: 'Devesh Vyas', position: 'Project Manager at Reliance Jio', lat: 28.6139, lng: 77.2090, city: 'New Delhi, India' },
-    { id: 3, name: 'Shruti K.', position: 'Senior Tech Consultant at EY', lat: 40.7128, lng: -74.0060, city: 'New York, USA' },
-    { id: 4, name: 'Noopur Rathod', position: 'Integration Architect at Accenture', lat: 59.3293, lng: 18.0686, city: 'Stockholm, Sweden' },
-    { id: 5, name: 'Afshaan Maz', position: 'AI Researcher (Wayfair/CMU)', lat: 42.3601, lng: -71.0589, city: 'Boston, USA' },
-    { id: 6, name: 'Aditya Mattos', position: 'Staff Software Engineer at Liberate', lat: 43.6510, lng: -79.3470, city: 'Toronto, Canada' },
+    { id: 1, name: 'Arun Kumar', position: 'Senior AI Engineer at Google', lat: 12.9716, lng: 77.5946, city: 'Bangalore, India' },
+    { id: 2, name: 'Priya Verma', position: 'Product Manager at Microsoft', lat: 17.3850, lng: 78.4867, city: 'Hyderabad, India' },
+    { id: 3, name: 'Rohan Desai', position: 'Hardware Engineer at Intel', lat: 18.5204, lng: 73.8567, city: 'Pune, India' },
+    { id: 4, name: 'Sneha Patil', position: 'SDE II at Amazon', lat: 47.6062, lng: -122.3321, city: 'Seattle, USA' },
+    { id: 5, name: 'Vikram Singh', position: 'Design Lead at Tata Motors', lat: 19.0760, lng: 72.8777, city: 'Mumbai, India' },
+    { id: 6, name: 'Neha Gupta', position: 'Network Engineer at Cisco', lat: 12.9716, lng: 77.5946, city: 'Bangalore, India' },
 ];
 
 export const successStories = [

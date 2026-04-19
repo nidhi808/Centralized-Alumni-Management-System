@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import MarkerClusterGroup from 'react-leaflet-cluster';
 import L from 'leaflet';
 import { FiMapPin, FiBriefcase } from 'react-icons/fi';
 import { useTheme } from '../context/ThemeContext';
@@ -48,9 +49,11 @@ export default function AlumniMap() {
             <div className="rounded-2xl overflow-hidden shadow-2xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-2">
                 <div className="rounded-xl overflow-hidden">
                     <MapContainer
-                        center={[25, 10]}
-                        zoom={2}
-                        scrollWheelZoom={false}
+                        center={[20, 30]}
+                        zoom={3}
+                        scrollWheelZoom={true}
+                        dragging={true}
+                        touchZoom={true}
                         style={{ height: '500px', width: '100%' }}
                         className="z-0"
                     >
@@ -58,38 +61,54 @@ export default function AlumniMap() {
                             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
                             url={tileUrl}
                         />
-                        {alumniLocations.map((loc) => (
-                            <Marker key={loc.id} position={[loc.lat, loc.lng]} icon={customMarkerIcon}>
-                                <Popup className="modern-popup">
-                                    <div className="min-w-[200px] p-1">
-                                        <div className="flex items-center gap-3 mb-3 border-b border-gray-100 pb-3">
-                                            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-light flex items-center justify-center text-white font-bold text-lg shadow-sm">
-                                                {loc.name.charAt(0)}
+                        <MarkerClusterGroup
+                            chunkedLoading
+                            iconCreateFunction={(cluster) => {
+                                const count = cluster.getChildCount();
+                                let sizeClass = 'w-10 h-10 text-sm';
+                                if (count > 10) sizeClass = 'w-12 h-12 text-base';
+                                if (count > 50) sizeClass = 'w-14 h-14 text-lg';
+                                
+                                return new L.divIcon({
+                                    html: `<div class="bg-primary hover:bg-primary-light text-white font-bold rounded-full ${sizeClass} flex items-center justify-center border-4 border-white shadow-xl transition-colors">${count}</div>`,
+                                    className: 'custom-marker-cluster',
+                                    iconSize: L.point(40, 40, true),
+                                });
+                            }}
+                        >
+                            {alumniLocations.map((loc) => (
+                                <Marker key={loc.id} position={[loc.lat, loc.lng]} icon={customMarkerIcon}>
+                                    <Popup className="modern-popup">
+                                        <div className="min-w-[200px] p-1">
+                                            <div className="flex items-center gap-3 mb-3 border-b border-gray-100 pb-3">
+                                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-primary-light flex items-center justify-center text-white font-bold text-lg shadow-sm">
+                                                    {loc.name.charAt(0)}
+                                                </div>
+                                                <div>
+                                                    <h4 className="font-bold text-gray-900 leading-tight m-0">{loc.name}</h4>
+                                                    <span className="inline-flex items-center mt-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold uppercase tracking-wide">
+                                                        Alumni
+                                                    </span>
+                                                </div>
                                             </div>
-                                            <div>
-                                                <h4 className="font-bold text-gray-900 leading-tight m-0">{loc.name}</h4>
-                                                <span className="inline-flex items-center mt-1 text-[10px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold uppercase tracking-wide">
-                                                    Alumni
-                                                </span>
+                                            <div className="space-y-2 mb-3">
+                                                <p className="flex items-center text-sm text-gray-700 m-0">
+                                                    <FiBriefcase className="mr-2 text-gray-400 shrink-0" />
+                                                    <span className="truncate">{loc.position}</span>
+                                                </p>
+                                                <p className="flex items-center text-sm text-gray-700 m-0">
+                                                    <FiMapPin className="mr-2 text-gray-400 shrink-0" />
+                                                    {loc.city}
+                                                </p>
                                             </div>
+                                            <button className="w-full py-2 bg-gray-50 hover:bg-primary hover:text-white text-primary font-semibold rounded-lg text-sm transition-colors border border-gray-200">
+                                                View Profile
+                                            </button>
                                         </div>
-                                        <div className="space-y-2 mb-3">
-                                            <p className="flex items-center text-sm text-gray-700 m-0">
-                                                <FiBriefcase className="mr-2 text-gray-400 shrink-0" />
-                                                <span className="truncate">{loc.position}</span>
-                                            </p>
-                                            <p className="flex items-center text-sm text-gray-700 m-0">
-                                                <FiMapPin className="mr-2 text-gray-400 shrink-0" />
-                                                {loc.city}
-                                            </p>
-                                        </div>
-                                        <button className="w-full py-2 bg-gray-50 hover:bg-primary hover:text-white text-primary font-semibold rounded-lg text-sm transition-colors border border-gray-200">
-                                            View Profile
-                                        </button>
-                                    </div>
-                                </Popup>
-                            </Marker>
-                        ))}
+                                    </Popup>
+                                </Marker>
+                            ))}
+                        </MarkerClusterGroup>
                     </MapContainer>
                 </div>
             </div>

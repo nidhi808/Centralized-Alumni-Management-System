@@ -7,6 +7,7 @@ import {
     onAuthStateChanged,
     updateProfile,
     GoogleAuthProvider,
+    OAuthProvider,
     signInWithPopup
 } from 'firebase/auth';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
@@ -120,6 +121,43 @@ export function AuthProvider({ children }) {
         }
     }
 
+    async function loginWithLinkedIn(role) {
+        const provider = new OAuthProvider('oidc.linkedin');
+        try {
+            const result = await signInWithPopup(auth, provider);
+            const user = result.user;
+
+            const docRef = doc(db, "users", user.uid);
+            const docSnap = await getDoc(docRef);
+
+            if (!docSnap.exists()) {
+                let initialStatus = 'approved';
+                if (role === 'alumni') initialStatus = 'pending';
+                if (role === 'student') initialStatus = 'pending_admin_approval';
+
+                await setDoc(docRef, {
+                    email: user.email,
+                    role: role,
+                    status: initialStatus,
+                    createdAt: new Date(),
+                    displayName: user.displayName || '',
+                    photoURL: user.photoURL || ''
+                });
+                setUserRole(role);
+                setUserStatus(initialStatus);
+            } else {
+                const data = docSnap.data();
+                setUserRole(data.role);
+                setUserStatus(data.status || 'approved');
+            }
+            setCurrentUser(user);
+            return result;
+        } catch (err) {
+            console.error("LinkedIn sign-in failed", err);
+            throw err;
+        }
+    }
+
     function resetPassword(email) {
         // Implement reset password if needed
         return Promise.resolve();
@@ -179,6 +217,7 @@ export function AuthProvider({ children }) {
         resetPassword,
         updateDisplayName,
         loginWithGoogle,
+        loginWithLinkedIn,
     };
 
     return (
