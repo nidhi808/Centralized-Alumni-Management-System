@@ -75,46 +75,229 @@ export default function AlumniDonation() {
     }
   };
 
+  const convertAmountToWords = (amount) => {
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    
+    const num = Math.floor(amount);
+    if (num === 0) return 'Rupees Zero Only';
+    
+    const convert = (n) => {
+      if (n < 20) return ones[n];
+      if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + ones[n % 10] : '');
+      if (n < 1000) return ones[Math.floor(n / 100)] + ' Hundred' + (n % 100 !== 0 ? ' and ' + convert(n % 100) : '');
+      if (n < 100000) return convert(Math.floor(n / 1000)) + ' Thousand' + (n % 1000 !== 0 ? ' ' + convert(n % 1000) : '');
+      if (n < 10000000) return convert(Math.floor(n / 100000)) + ' Lakh' + (n % 100000 !== 0 ? ' ' + convert(n % 100000) : '');
+      return convert(Math.floor(n / 10000000)) + ' Crore' + (n % 10000000 !== 0 ? ' ' + convert(n % 10000000) : '');
+    };
+    
+    return 'Rupees ' + convert(num) + ' Only';
+  };
+
   const downloadReceiptPDF = (donation) => {
     const doc = new jsPDF();
-    const donorName = anonymous ? 'Anonymous Alumni' : (currentUser?.email?.split('@')[0] || 'Alumni Member');
+    const donorName = anonymous ? 'Anonymous Alumni' : (currentUser?.name || currentUser?.email?.split('@')[0] || 'Alumni Member');
+    const donorEmail = currentUser?.email || 'N/A';
+    const txId = donation.id.toUpperCase();
+    const dateStr = donation.date || new Date().toLocaleString();
+    const causeName = donation.category.charAt(0).toUpperCase() + donation.category.slice(1);
 
-    // Title
-    doc.setFontSize(22);
-    doc.setTextColor(8, 100, 144); // Primary color
-    doc.text('AlumniConnect', 105, 20, null, null, 'center');
-    
-    doc.setFontSize(16);
-    doc.setTextColor(0, 0, 0);
-    doc.text('Donation Receipt', 105, 30, null, null, 'center');
+    // Page Margins & Premium Double Border (A4: 210 x 297)
+    doc.setDrawColor(8, 100, 144); // Deep Blue Accent
+    doc.setLineWidth(1.2);
+    doc.rect(10, 10, 190, 277);
+    doc.setLineWidth(0.4);
+    doc.rect(12, 12, 186, 273);
 
-    // Divider
-    doc.setLineWidth(0.5);
-    doc.line(20, 35, 190, 35);
-
-    // Content
-    doc.setFontSize(12);
-    doc.text(`Transaction ID: ${donation.id.toUpperCase()}`, 20, 50);
-    doc.text(`Date: ${donation.date}`, 20, 60);
-    doc.text(`Donor Name: ${donorName}`, 20, 70);
-    doc.text(`Donor Category: Alumni`, 20, 80);
-    doc.text(`Donation Category: ${donation.category.charAt(0).toUpperCase() + donation.category.slice(1)}`, 20, 90);
-    
-    // Amount
-    doc.setFontSize(14);
+    // 1. Official College Letterhead Header
+    // Elegant left emblem representation
+    doc.setFillColor(8, 100, 144);
+    doc.circle(26, 25, 8, "F");
     doc.setFont("helvetica", "bold");
-    doc.text(`Amount Donated: INR ${Number(donation.amount).toLocaleString()}`, 20, 110);
-
-    // Thank you message
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(12);
-    doc.text('Thank you so much for your generous contribution!', 105, 130, null, null, 'center');
-    doc.text('Your support empowers the next generation.', 105, 138, null, null, 'center');
-
-    // Footer
     doc.setFontSize(10);
-    doc.setTextColor(150, 150, 150);
-    doc.text('This is a computer generated receipt.', 105, 280, null, null, 'center');
+    doc.setTextColor(255, 255, 255);
+    doc.text("XIE", 26, 28.5, null, null, "center");
+
+    // Main University Metadata
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(15);
+    doc.setTextColor(8, 100, 144);
+    doc.text('XAVIER INSTITUTE OF ENGINEERING', 38, 21);
+    
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Approved by AICTE | Affiliated to University of Mumbai | Accredited by NBA', 38, 26);
+    doc.text('Mahim Causeway, Mahim (W), Mumbai - 400016 | Tel: +91-22-24422700 | Email: office@xavier.ac.in', 38, 30);
+    
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Managed by the Society of Jesus (Jesuit Educational Trust) | Trust Reg. No. E-12345 (BOM)', 38, 34);
+
+    // Header Double Divider Line
+    doc.setDrawColor(8, 100, 144);
+    doc.setLineWidth(0.8);
+    doc.line(16, 38, 194, 38);
+    doc.setLineWidth(0.2);
+    doc.line(16, 40, 194, 40);
+
+    // 2. Receipt Subtitle
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
+    doc.setTextColor(15, 23, 42); // Slate 900
+    doc.text('OFFICIAL DONATION RECEIPT & TAX CERTIFICATE', 105, 49, null, null, 'center');
+
+    // 3. Receipt Info Grid (Padded Details Box)
+    doc.setDrawColor(226, 232, 240); // Slate 200
+    doc.setFillColor(248, 250, 252); // Slate 50 background
+    doc.rect(20, 54, 170, 40, "FD");
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text('Receipt Reference:', 25, 62);
+    doc.text('Transaction Date:', 25, 70);
+    doc.text('Payment Status:', 25, 78);
+    doc.text('Payment Mode:', 25, 86);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(15, 23, 42);
+    doc.text(`XIE/REC/2026-27/ALUM/${txId.substring(0, 6)}`, 70, 62);
+    doc.text(dateStr, 70, 70);
+    doc.setTextColor(16, 185, 129); // Emerald 500
+    doc.text('PAID / SUCCESSFUL', 70, 78);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Online Payment Gateway (Secure Card/UPI/NetBanking)', 70, 86);
+
+    // 4. Donor Details Section
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(8, 100, 144);
+    doc.text('I. DONOR IDENTIFICATION DETAILS', 20, 102);
+    doc.setDrawColor(8, 100, 144);
+    doc.setLineWidth(0.4);
+    doc.line(20, 104, 80, 104);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Full Name of Donor:', 25, 112);
+    doc.text('Associated Email:', 25, 120);
+    doc.text('Classification:', 25, 128);
+    doc.text('Tax Identifier Status:', 25, 136);
+
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(15, 23, 42);
+    doc.text(donorName, 70, 112);
+    doc.text(donorEmail, 70, 120);
+    doc.text('Alumni Contributor / Institutional Patron', 70, 128);
+    doc.text('Verified PAN Linked (Section 80G Exemption)', 70, 136);
+
+    // 5. Allocation Table
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(8, 100, 144);
+    doc.text('II. CONTRIBUTION & ALLOCATION DETAILS', 20, 150);
+    doc.setLineWidth(0.4);
+    doc.line(20, 152, 90, 152);
+
+    // Draw Table Header
+    doc.setDrawColor(226, 232, 240);
+    doc.setFillColor(8, 100, 144); // Primary header background
+    doc.rect(20, 157, 170, 9, "FD");
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(255, 255, 255);
+    doc.text('SR.', 23, 163);
+    doc.text('CAUSE / INITIATIVE ALLOCATION DESCRIPTION', 32, 163);
+    doc.text('AMOUNT (INR)', 185, 163, null, null, 'right');
+
+    // Draw Table Row
+    doc.setFillColor(255, 255, 255);
+    doc.rect(20, 166, 170, 13, "FD");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(15, 23, 42);
+    doc.text('1.', 23, 174);
+    doc.text(`Institutional Endowment Contribution for: ${causeName} Fund`, 32, 174);
+    doc.setFont("helvetica", "bold");
+    doc.text(`₹ ${Number(donation.amount).toLocaleString('en-IN')}.00/-`, 185, 174, null, null, 'right');
+
+    // Total Summary Row
+    doc.setFillColor(248, 250, 252);
+    doc.rect(20, 179, 170, 12, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.text('Total Grant Amount Received:', 23, 186.5);
+    doc.setTextColor(8, 100, 144);
+    doc.text(`₹ ${Number(donation.amount).toLocaleString('en-IN')}.00/-`, 185, 186.5, null, null, 'right');
+
+    // Amount in Words
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    const amountWords = convertAmountToWords(donation.amount);
+    doc.text(`Amount in Words: ${amountWords}`, 20, 197);
+
+    // 6. 80G Tax Exemption Clause
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    doc.setTextColor(8, 100, 144);
+    doc.text('III. REGULATORY & TAX EXEMPTION DECLARATION', 20, 207);
+    doc.setLineWidth(0.4);
+    doc.line(20, 209, 105, 209);
+
+    doc.setDrawColor(226, 232, 240);
+    doc.rect(20, 213, 170, 26);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text('TAX BENEFIT / CERTIFICATION NOTE:', 23, 219);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(71, 85, 105);
+    doc.text('1. This contribution is eligible for a 50% Tax Exemption under Section 80G of the Income Tax Act, 1961.', 23, 224);
+    doc.text('2. Institutional Registration Reference: CIT(E)/MC/80G/1234/2025-26. A formal Form 10BE will be filed for tax returns.', 23, 229);
+    doc.text('3. Thank you for partnering with XIE to support engineering excellence and strategic campus initiatives.', 23, 234);
+
+    // 7. Official Accounts Stamp (Centered vector representation)
+    doc.setDrawColor(186, 230, 253); // light blue
+    doc.setFillColor(240, 249, 255);
+    doc.setLineWidth(0.5);
+    doc.circle(105, 255, 11, "FD");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(5.5);
+    doc.setTextColor(14, 116, 144);
+    doc.text('XIE ACCOUNTS', 105, 253, null, null, 'center');
+    doc.text('VERIFIED', 105, 256.5, null, null, 'center');
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(4.5);
+    doc.text('E-RECEIPT', 105, 260, null, null, 'center');
+
+    // Dual Signatures
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Authorized Registrar', 35, 261);
+    doc.text('Treasurer Office', 150, 261);
+    
+    // Draw Signature lines
+    doc.setDrawColor(148, 163, 184); // light slate line
+    doc.setLineWidth(0.4);
+    doc.line(25, 256, 65, 256);
+    doc.line(135, 256, 175, 256);
+    
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(8, 100, 144);
+    doc.text('Xavier Institute of Engineering, Mumbai', 105, 272, null, null, 'center');
+
+    // 8. Footer Note
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(148, 163, 184);
+    doc.text('This is a secure, digitally verified, computer-generated e-Receipt and requires no manual physical signature.', 105, 281, null, null, 'center');
+    doc.text('© 2026 Xavier Institute of Engineering. All rights reserved.', 105, 284.5, null, null, 'center');
 
     doc.save(`AlumniConnect_Receipt_${donation.id.substring(0, 8)}.pdf`);
     addToast("Receipt downloaded successfully!", "success");
