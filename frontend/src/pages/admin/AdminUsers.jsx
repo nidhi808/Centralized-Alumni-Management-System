@@ -122,7 +122,20 @@ export default function AdminUsers() {
         const resData = await response.json();
         if (!response.ok) throw new Error(resData.error || 'Failed to approve student');
       } catch (err) {
-        console.warn("API approval failed, falling back to direct Firestore update:", err.message);
+        console.warn("API student approval failed, falling back to direct Firestore update:", err.message);
+        try { await updateUserStatus(u.id, 'approved'); } catch (e) {}
+      }
+    } else if (u.role === 'alumni') {
+      try {
+        const response = await fetch('http://localhost:5000/api/admin/approve-alumni', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ alumniId: u.id })
+        });
+        const resData = await response.json();
+        if (!response.ok) throw new Error(resData.error || 'Failed to approve alumni');
+      } catch (err) {
+        console.warn("API alumni approval failed, falling back to direct Firestore update:", err.message);
         try { await updateUserStatus(u.id, 'approved'); } catch (e) {}
       }
     } else {

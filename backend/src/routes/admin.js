@@ -87,4 +87,87 @@ router.post('/approve-student', async (req, res) => {
   }
 });
 
+// 3. The Alumni Approval Endpoint
+router.post('/approve-alumni', async (req, res) => {
+  const { alumniId } = req.body;
+
+  if (!alumniId) {
+    return res.status(400).json({ error: 'Missing alumniId' });
+  }
+
+  try {
+    // A. Update alumni status in Firestore (Using Admin SDK - Completely Free!)
+    const userRef = db.collection('users').doc(alumniId);
+    const userSnap = await userRef.get();
+
+    if (!userSnap.exists) {
+      return res.status(404).json({ error: 'Alumni not found' });
+    }
+
+    const alumniData = userSnap.data();
+    await userRef.update({ status: 'approved' });
+
+    // B. Send the email via Gmail SMTP in the background (Completely Free!)
+    const mailOptions = {
+      from: `"AlumniConneXIE" <${process.env.ADMIN_EMAIL || 'alumniconnect28@gmail.com'}>`,
+      to: alumniData.email,
+      subject: '🎓 Welcome Back to AlumniConneXIE!',
+      html: `
+        <div style="font-family: 'Inter', Arial, sans-serif; padding: 24px; background-color: #f8fafc; border-radius: 16px; border: 1px solid #e2e8f0; max-width: 550px; margin: auto; color: #0f172a;">
+          <div style="text-align: center; margin-bottom: 20px;">
+            <h1 style="color: #086490; margin: 0; font-size: 24px;">AlumniConneXIE</h1>
+            <p style="color: #64748b; margin-top: 4px; font-size: 14px;">Xavier Institute of Engineering</p>
+          </div>
+          <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-bottom: 20px;" />
+          
+          <h3 style="font-size: 18px; font-weight: bold; margin-bottom: 12px;">Dear ${alumniData.name || 'Alumnus'}, 🌟</h3>
+          <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 16px;">
+            Thank you for registering on AlumniConneXIE, the official alumni management platform for Xavier Institute of Engineering. Your alumni profile has been successfully verified and approved by the administration.
+          </p>
+          
+          <p style="font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 16px;">
+            We are thrilled to welcome you back! As an approved alumnus, you can now:
+          </p>
+          
+          <div style="background-color: #f1f5f9; padding: 16px; border-radius: 12px; margin: 20px 0; font-size: 13px; color: #475569; line-height: 1.6;">
+            <ul style="margin: 0; padding-left: 20px;">
+              <li><b>Mentor Students:</b> Guide next-gen XIE students through real-time mentorship chat.</li>
+              <li><b>Share Opportunities:</b> Post job opportunities and internships directly for our students and fellow alumni.</li>
+              <li><b>Give Back:</b> Contribute to institutional events, success stories, and key college donation initiatives.</li>
+              <li><b>Network:</b> Establish active connections with other esteemed alumni members across global organizations.</li>
+            </ul>
+          </div>
+          
+          <div style="text-align: center; margin-top: 24px;">
+            <a href="http://localhost:5173/login" style="background-color: #086490; color: white; padding: 12px 28px; text-decoration: none; border-radius: 10px; font-weight: bold; display: inline-block; box-shadow: 0 4px 6px rgba(8, 100, 144, 0.2);">
+              Access Alumni Portal
+            </a>
+          </div>
+          
+          <hr style="border: 0; border-top: 1px solid #e2e8f0; margin-top: 24px; margin-bottom: 16px;" />
+          <p style="font-size: 11px; text-align: center; color: #94a3b8; margin: 0;">
+            This is an automated notification from the Xavier Institute of Engineering Alumni Management System. Please do not reply directly to this email.
+          </p>
+        </div>
+      `
+    };
+
+    // Trigger email asynchronously
+    transporter.sendMail(mailOptions, (error, info) => {
+      if (error) {
+        console.error('[Nodemailer Error]:', error);
+      } else {
+        console.log('[Nodemailer Success]: Welcome email sent to alumni', alumniData.email);
+      }
+    });
+
+    // C. Return instant success to the Frontend
+    return res.json({ success: true, message: 'Alumni approved and welcome email queued!' });
+
+  } catch (error) {
+    console.error('Alumni approval failed:', error);
+    return res.status(500).json({ error: 'Internal Server Error', message: error.message });
+  }
+});
+
 export default router;
