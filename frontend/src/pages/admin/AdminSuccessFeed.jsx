@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { addSuccessFeedItem, deleteSuccessFeedItem } from '../../services/adminService';
+import { safeToDate, safeToMillis } from '../../services/firestore';
 import { FaStar, FaPlus, FaTimes, FaTrash, FaTrophy, FaLink } from 'react-icons/fa';
 import { collection, onSnapshot, query, orderBy, deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -30,12 +31,13 @@ export default function AdminSuccessFeed() {
     const unsubAdmin = onSnapshot(adminQ, (snap) => {
       const items = snap.docs.map(d => {
         const data = d.data();
+        const dateObj = safeToDate(data.createdAt);
         return {
           id: d.id,
           isUserStory: false,
           ...data,
-          timestamp: data.createdAt ? data.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
-          rawTime: data.createdAt?.toMillis?.() || 0
+          timestamp: dateObj ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
+          rawTime: safeToMillis(data.createdAt)
         };
       });
       setAdminItems(items);
@@ -45,12 +47,13 @@ export default function AdminSuccessFeed() {
       onSnapshot(fallbackQ, (fSnap) => {
         const items = fSnap.docs.map(d => {
           const data = d.data();
+          const dateObj = safeToDate(data.createdAt);
           return {
             id: d.id,
             isUserStory: false,
             ...data,
-            timestamp: data.createdAt ? data.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
-            rawTime: data.createdAt?.toMillis?.() || 0
+            timestamp: dateObj ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
+            rawTime: safeToMillis(data.createdAt)
           };
         });
         setAdminItems(items);
@@ -62,6 +65,7 @@ export default function AdminSuccessFeed() {
     const unsubUser = onSnapshot(userQ, (snap) => {
       const items = snap.docs.map(d => {
         const data = d.data();
+        const dateObj = safeToDate(data.timestamp);
         return {
           id: d.id,
           isUserStory: true,
@@ -70,8 +74,8 @@ export default function AdminSuccessFeed() {
           achievement: data.content,
           company: data.tags && data.tags.length ? data.tags[0] : '',
           role: data.type || 'Achievement',
-          timestamp: data.timestamp ? data.timestamp.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
-          rawTime: data.timestamp?.toMillis?.() || 0
+          timestamp: dateObj ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
+          rawTime: safeToMillis(data.timestamp)
         };
       });
       setUserItems(items);
@@ -81,6 +85,7 @@ export default function AdminSuccessFeed() {
       onSnapshot(fallbackQ, (fSnap) => {
         const items = fSnap.docs.map(d => {
           const data = d.data();
+          const dateObj = safeToDate(data.timestamp);
           return {
             id: d.id,
             isUserStory: true,
@@ -89,8 +94,8 @@ export default function AdminSuccessFeed() {
             achievement: data.content,
             company: data.tags && data.tags.length ? data.tags[0] : '',
             role: data.type || 'Achievement',
-            timestamp: data.timestamp ? data.timestamp.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
-            rawTime: data.timestamp?.toMillis?.() || 0
+            timestamp: dateObj ? dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Just now',
+            rawTime: safeToMillis(data.timestamp)
           };
         });
         setUserItems(items);

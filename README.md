@@ -69,32 +69,75 @@ From real-time mentorship chat to global location tracking, every feature is wra
 
 ## 🚀 How to Run the Project
 
-Follow these simple steps to get the platform running locally:
+AlumniConneXIE is structured into two separate modules, allowing independent deployment of frontend and backend.
 
-### 1. Installation
-Ensure you have [Node.js](https://nodejs.org/) installed, then run:
-```bash
-# Install dependencies
-npm install
-```
+### 💻 Frontend (React + Vite)
+1. **Navigate to the frontend directory**:
+   ```bash
+   cd frontend
+   ```
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+3. **Configure Environment**:
+   Ensure you have a `.env` file in the `frontend` folder with your Firebase credentials:
+   ```env
+   VITE_FIREBASE_API_KEY=your_key
+   VITE_FIREBASE_AUTH_DOMAIN=your_domain
+   VITE_FIREBASE_PROJECT_ID=your_id
+   VITE_FIREBASE_STORAGE_BUCKET=your_bucket
+   VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+   VITE_FIREBASE_APP_ID=your_app_id
+   ```
+4. **Launch development server**:
+   ```bash
+   npm run dev
+   ```
+   The frontend will run at `http://localhost:5173`.
 
-### 2. Configuration
-Create a `.env` file in the root directory and paste your Firebase configuration:
-```env
-VITE_FIREBASE_API_KEY=your_key
-VITE_FIREBASE_AUTH_DOMAIN=your_domain
-VITE_FIREBASE_PROJECT_ID=your_id
-VITE_FIREBASE_STORAGE_BUCKET=your_bucket
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-```
+### 🎛️ Backend (Node.js + Express)
+1. **Navigate to the backend directory**:
+   ```bash
+   cd backend
+   ```
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+3. **Configure Environment**:
+   Create a `.env` file in the `backend` folder:
+   ```env
+   PORT=5000
+   NODE_ENV=development
+   FIREBASE_PROJECT_ID=your-firebase-project-id
+   ```
+4. **Launch dev server with Hot-Reload**:
+   ```bash
+   npm run dev
+   ```
+   The API will run at `http://localhost:5000/api`.
 
-### 3. Launch
-```bash
-# Start the development server
-npm run dev
+---
+
+## 📁 Directory Structure
+
+```text
+Home_panal/
+├── frontend/                  # React Frontend App
+│   ├── public/                # Static assets
+│   ├── src/                   # React components, pages & services
+│   ├── package.json           # Frontend configurations
+│   └── vite.config.js         # Vite configuration
+│
+└── backend/                   # Node/Express REST API
+    ├── src/
+    │   ├── config/            # Services configuration (Firebase Admin)
+    │   ├── middlewares/       # Auth tokens & global error boundary
+    │   ├── routes/            # Modular endpoint routing (alumni, stats)
+    │   └── server.js          # Express server startup
+    └── package.json           # Backend configurations
 ```
-The app will be available at `http://localhost:5173`.
 
 ---
 
@@ -116,23 +159,6 @@ Integration with LinkedIn Social Auth ensures that alumni can join the platform 
 
 ### 5. **Automated Donation & Receipting**
 Alumni can support the institute via secure donation portals and instantly download professional PDF receipts generated on the fly.
-
----
-
-## 📁 Project Structure
-
-```
-src/
-├── components/          # Layouts, Sidebar, Map, Modals
-├── context/             # AuthContext, ThemeProvider
-├── data/                # Mock data & global constants
-├── services/            # Firestore listeners, API calls
-├── pages/
-│   ├── admin/           # Admin Control Panel
-│   ├── alumni/          # Portal & Networking
-│   ├── faculty/         # Directory & Events
-│   └── student/         # Mentorship & Jobs
-```
 
 ---
 

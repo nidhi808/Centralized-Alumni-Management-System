@@ -9,7 +9,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../firebase';
 import { doc, getDoc, addDoc, collection, serverTimestamp, query, where, onSnapshot } from 'firebase/firestore';
-import { subscribeToApprovedJobs } from '../../services/firestore';
+import { subscribeToApprovedJobs, safeToDate, safeToMillis } from '../../services/firestore';
 import { createJob, subscribeToFacultyJobs, deleteJob } from '../../services/facultyService';
 import Dialog from '../../components/ui/Dialog';
 import { useToast } from '../../components/ui/Toast';
@@ -65,7 +65,7 @@ export default function AlumniJobs() {
         );
         const unsub = onSnapshot(q, (snap) => {
             const apps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-            apps.sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0));
+            apps.sort((a, b) => safeToMillis(b.createdAt) - safeToMillis(a.createdAt));
             setMyApplications(apps);
             setLoadingApps(false);
         });
@@ -497,7 +497,7 @@ export default function AlumniJobs() {
                                         <tr key={app.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/50">
                                             <td className="px-6 py-4 font-semibold text-gray-900 dark:text-white">{app.jobTitle}</td>
                                             <td className="px-6 py-4 text-gray-600 dark:text-gray-300 flex items-center gap-2"><FaBuilding className="text-gray-400" /> {app.jobCompany}</td>
-                                            <td className="px-6 py-4 text-gray-500 text-sm">{app.createdAt ? app.createdAt.toDate().toLocaleDateString() : 'Just now'}</td>
+                                            <td className="px-6 py-4 text-gray-500 text-sm">{app.createdAt ? (safeToDate(app.createdAt)?.toLocaleDateString() || 'Just now') : 'Just now'}</td>
                                             <td className="px-6 py-4 text-right">
                                                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-600 border border-blue-200">
                                                     {app.status || 'Submitted'}

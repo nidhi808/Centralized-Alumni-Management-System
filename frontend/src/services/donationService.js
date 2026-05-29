@@ -1,5 +1,6 @@
 import { collection, addDoc, query, where, orderBy, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
+import { safeToDate } from './firestore';
 
 const DONATIONS_COLLECTION = 'donations';
 
@@ -34,10 +35,11 @@ export const subscribeToDonations = (callback) => {
         const donationsList = [];
         snapshot.forEach((doc) => {
             const data = doc.data();
+            const dateObj = safeToDate(data.createdAt);
             donationsList.push({
                 id: doc.id,
                 ...data,
-                date: data.createdAt ? data.createdAt.toDate().toLocaleString('en-US', {
+                date: dateObj ? dateObj.toLocaleString('en-US', {
                     month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
                 }) : 'Just now',
             });
@@ -75,10 +77,11 @@ export const subscribeToMyDonations = (userId, callback) => {
         const donationsList = [];
         snapshot.forEach((doc) => {
             const data = doc.data();
+            const dateObj = safeToDate(data.createdAt);
             donationsList.push({
                 id: doc.id,
                 ...data,
-                date: data.createdAt ? data.createdAt.toDate().toLocaleString('en-US', {
+                date: dateObj ? dateObj.toLocaleString('en-US', {
                     month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
                 }) : 'Just now',
             });

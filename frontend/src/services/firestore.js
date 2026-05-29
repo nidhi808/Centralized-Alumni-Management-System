@@ -2,6 +2,35 @@ import { db } from '../firebase';
 import { collection, addDoc, getDocs, query, orderBy, serverTimestamp, doc, getDoc, setDoc, onSnapshot, where } from 'firebase/firestore';
 import { topAlumni, galleryImages, alumniLocations } from '../data/mockData';
 
+// Helper to safely convert Firebase Timestamp/Date/String/Number to JS Date
+export const safeToDate = (timestamp) => {
+    if (!timestamp) return null;
+    if (typeof timestamp.toDate === 'function') return timestamp.toDate();
+    if (timestamp instanceof Date) return timestamp;
+    if (typeof timestamp === 'number') return new Date(timestamp);
+    if (typeof timestamp === 'string') {
+        const parsed = Date.parse(timestamp);
+        return isNaN(parsed) ? null : new Date(parsed);
+    }
+    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+    return null;
+};
+
+// Helper to safely convert Firebase Timestamp/Date/String/Number to Milliseconds
+export const safeToMillis = (timestamp) => {
+    if (!timestamp) return 0;
+    if (typeof timestamp.toMillis === 'function') return timestamp.toMillis();
+    if (typeof timestamp.getTime === 'function') return timestamp.getTime();
+    if (timestamp instanceof Date) return timestamp.getTime();
+    if (typeof timestamp === 'number') return timestamp;
+    if (typeof timestamp === 'string') {
+        const parsed = Date.parse(timestamp);
+        return isNaN(parsed) ? 0 : parsed;
+    }
+    if (timestamp.seconds) return timestamp.seconds * 1000;
+    return 0;
+};
+
 const SUCCESS_STORIES_COLLECTION = 'success_stories';
 
 export const addSuccessStory = async (userId, content, type = 'Achievement') => {
@@ -46,13 +75,14 @@ export const getSuccessStories = async () => {
             const querySnapshot = await getDocs(q);
             querySnapshot.forEach((doc) => {
                 const data = doc.data();
+                const dateObj = safeToDate(data.timestamp);
                 stories.push({
                     id: doc.id,
                     ...data,
-                    timestampStr: data.timestamp ? data.timestamp.toDate().toLocaleDateString('en-US', {
+                    timestampStr: dateObj ? dateObj.toLocaleDateString('en-US', {
                         month: 'short', day: 'numeric', year: 'numeric'
                     }) : 'Just now',
-                    rawTime: data.timestamp?.toMillis() || 0
+                    rawTime: safeToMillis(data.timestamp)
                 });
             });
         } catch (err) {
@@ -61,13 +91,14 @@ export const getSuccessStories = async () => {
             const querySnapshot = await getDocs(q);
             querySnapshot.forEach((doc) => {
                 const data = doc.data();
+                const dateObj = safeToDate(data.timestamp);
                 stories.push({
                     id: doc.id,
                     ...data,
-                    timestampStr: data.timestamp ? data.timestamp.toDate().toLocaleDateString('en-US', {
+                    timestampStr: dateObj ? dateObj.toLocaleDateString('en-US', {
                         month: 'short', day: 'numeric', year: 'numeric'
                     }) : 'Just now',
-                    rawTime: data.timestamp?.toMillis() || 0
+                    rawTime: safeToMillis(data.timestamp)
                 });
             });
         }
@@ -86,12 +117,12 @@ export const getSuccessStories = async () => {
                     company: data.company,
                     role: data.role,
                     dept: data.dept,
-                    timestampStr: data.createdAt ? data.createdAt.toDate().toLocaleDateString('en-US', {
+                    timestampStr: data.createdAt ? (safeToDate(data.createdAt)?.toLocaleDateString('en-US', {
                         month: 'short', day: 'numeric', year: 'numeric'
-                    }) : 'Just now',
+                    }) || 'Just now') : 'Just now',
                     likes: 0,
                     comments: 0,
-                    rawTime: data.createdAt?.toMillis() || Date.now(),
+                    rawTime: safeToMillis(data.createdAt) || Date.now(),
                     tags: data.company ? [data.company] : ['Admin']
                 });
             });
@@ -132,9 +163,9 @@ export const subscribeToPublicAnnouncements = (callback) => {
                 id: doc.id,
                 ...data,
                 // Format the timestamp if it exists, otherwise use a placeholder
-                date: data.createdAt ? data.createdAt.toDate().toLocaleDateString('en-US', {
+                date: data.createdAt ? (safeToDate(data.createdAt)?.toLocaleDateString('en-US', {
                     month: 'short', day: 'numeric', year: 'numeric'
-                }) : 'Just now',
+                }) || 'Just now') : 'Just now',
             });
         });
         callback(announcementsList);
