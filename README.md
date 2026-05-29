@@ -4,13 +4,14 @@
 
 ![Alumni Management System](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
+![NodeJS](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-000000?style=for-the-badge&logo=express&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
 ![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-![Leaflet](https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white)
 
 **A high-fidelity, hackathon-winning platform bridging students, faculty, alumni, and administrators for Xavier Institute of Engineering.**
 
-[Features](#-key-features) · [Tech Stack](#️-tech-stack) · [Getting Started](#-getting-started) · [Project Structure](#-project-structure) · [Architecture](#-architecture)
+[Features](#-key-features) · [Tech Stack](#️-tech-stack) · [Getting Started](#-getting-started) · [Project Structure](#-project-structure) · [Core Stability](#-robustness--core-stability)
 
 </div>
 
@@ -20,7 +21,7 @@
 
 **AlumniConneXIE** is a premium, full-stack ecosystem designed to eliminate silos within the Xavier Institute of Engineering community. Built with a "Mobile-First & High-Fidelity" philosophy, it provides a seamless 4-way integration between Students, Faculty, Alumni, and Administrators.
 
-From real-time mentorship chat to global location tracking, every feature is wrapped in a modern **Glassmorphic UI** that feels premium and responsive.
+Every dashboard is wrapped in a modern **Glassmorphic UI** that feels premium, interactive, and alive.
 
 ---
 
@@ -34,7 +35,8 @@ From real-time mentorship chat to global location tracking, every feature is wra
 ### 💬 Real-Time Mentorship Hub
 - **1-to-1 Chat** — Secure, real-time messaging between Students/Faculty and Alumni.
 - **Connection Workflow** — Request-and-Accept system to maintain professional boundaries.
-- **Optimistic UI** — Instant message updates with smooth animations via Framer Motion.
+- **Multi-Directional Lookups** — Connection states resolve robustly regardless of which user initiated the mentorship invite.
+- **Search Optimization** — Search filters match display names (`otherName`) instead of raw hashed user IDs.
 
 ### 🛡️ Verified Alumni Directory
 - **Advanced Filtering** — Search by batch, department, company, or skills.
@@ -42,14 +44,17 @@ From real-time mentorship chat to global location tracking, every feature is wra
 - **Admin Verification** — Ensuring only authentic alumni can post jobs and success stories.
 
 ### 🔐 Multi-Provider Auth
-- **LinkedIn Social Login** — Professional onboarding via LinkedIn OIDC.
+- **LinkedIn Social Login** — Onboard professionals instantly via LinkedIn OIDC.
 - **Role-Based Access (RBAC)** — Distinct dashboards for Student, Alumni, Faculty, and Admin.
 - **Document Verification** — Secure ID card upload for student registration.
 
-### 💰 Giving & Events
-- **Transparent Donations** — Secure payment tracking with automated PDF receipts.
-- **Success Feed** — A LinkedIn-style vertical feed of alumni career milestones.
-- **Faculty Events** — RSVP system with QR code generation for campus entry.
+### 📧 Free Automated Email Welcome System
+- **100% Free Automation** — Integrated Express REST APIs and Nodemailer with Gmail SMTP. Bypasses the need for paid cloud functions or expensive Firebase Blaze plans.
+- **Role-Based Branding** — Beautiful, custom-designed premium HTML email templates sent automatically upon approval:
+  - **Students**: Unlocks dashboards, events, jobs, and chat rooms.
+  - **Alumni**: Highlights guest lectures, donation drives, and job postings.
+  - **Faculty**: Outlines privileges to publish departmental news and coordinate directories.
+- **Self-Healing Fallback** — In case the Express server is offline, the frontend dashboard automatically falls back to direct Firestore updates, ensuring administrators are never blocked.
 
 ---
 
@@ -59,11 +64,12 @@ From real-time mentorship chat to global location tracking, every feature is wra
 |---|---|
 | **Frontend** | React 19 (Vite), Tailwind CSS |
 | **Animations** | Framer Motion |
+| **Backend API** | Node.js + Express REST API |
 | **Auth** | Firebase Auth (Google, Facebook, LinkedIn OIDC) |
 | **Database** | Firebase Firestore (Real-time listeners) |
+| **Mail Delivery**| Nodemailer + Gmail SMTP |
 | **Maps** | Leaflet.js + React-Leaflet |
 | **Storage** | Firebase Storage |
-| **Utilities** | Lucide Icons, React Icons, Canvas-Confetti |
 
 ---
 
@@ -111,12 +117,27 @@ AlumniConneXIE is structured into two separate modules, allowing independent dep
    PORT=5000
    NODE_ENV=development
    FIREBASE_PROJECT_ID=your-firebase-project-id
+   
+   # Free Email Configurations (Gmail SMTP)
+   ADMIN_EMAIL=alumniconnect28@gmail.com
+   ADMIN_EMAIL_PASS=your_16_character_google_app_password
    ```
 4. **Launch dev server with Hot-Reload**:
    ```bash
    npm run dev
    ```
    The API will run at `http://localhost:5000/api`.
+
+---
+
+## ⚡ Robustness & Core Stability
+
+### Fail-Safe Date Parsing (`safeToDate` / `safeToMillis`)
+To prevent random blank white-screen crashes caused by raw `.toDate()` and `.toMillis()` calls on non-standard date objects, ISO strings, offline-cached records, or mock data, the system routes all timestamps through a robust, central utility:
+- `safeToDate(timestamp)`: Safely resolves Firestore Timestamps, standard JS Dates, numbers, and strings, returning a standard Javascript `Date` object or `null` gracefully.
+- `safeToMillis(timestamp)`: Instantly translates varying timestamp formats to epoch milliseconds for bulletproof sorting.
+
+This utility protects all core real-time subscriptions, including Job Postings, Success Milestones, public Announcements, and RSVP Events.
 
 ---
 
@@ -134,31 +155,10 @@ Home_panal/
     ├── src/
     │   ├── config/            # Services configuration (Firebase Admin)
     │   ├── middlewares/       # Auth tokens & global error boundary
-    │   ├── routes/            # Modular endpoint routing (alumni, stats)
+    │   ├── routes/            # Modular endpoint routing (admin, alumni)
     │   └── server.js          # Express server startup
     └── package.json           # Backend configurations
 ```
-
----
-
-## 🌟 Our Best Features
-
-What sets **AlumniConneXIE** apart? Here are our top-tier highlights:
-
-### 1. **Premium Glassmorphic UI/UX**
-A futuristic, clean, and responsive design that uses semi-transparent layers and vibrant gradients. It’s not just an app; it’s an experience.
-
-### 2. **Real-Time Global Networking Map**
-A live, interactive map that tracks where XIE alumni are located across the world. It provides instant visual proof of the institute's global reach and impact.
-
-### 3. **Smart Mentorship Chat System**
-A secure, request-based messaging platform. Students and Faculty can browse the directory and request mentorship with a single click, unlocking a real-time chat room once connected.
-
-### 4. **One-Click Professional Onboarding**
-Integration with LinkedIn Social Auth ensures that alumni can join the platform in seconds, pulling their professional profile details automatically.
-
-### 5. **Automated Donation & Receipting**
-Alumni can support the institute via secure donation portals and instantly download professional PDF receipts generated on the fly.
 
 ---
 
