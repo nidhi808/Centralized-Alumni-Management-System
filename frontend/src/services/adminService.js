@@ -4,6 +4,7 @@ import {
   query, where, orderBy, onSnapshot, serverTimestamp,
   deleteDoc, limit, getCountFromServer
 } from 'firebase/firestore';
+import { safeToDate, safeToMillis } from './firestore';
 
 // ─── ADMIN STATS ─────────────────────────────────────────
 export function subscribeToTotalAlumni(callback) {
@@ -252,10 +253,11 @@ export function subscribeToSuccessFeed(callback) {
   const processSnap = (snap) => {
     const items = snap.docs.map(d => {
       const data = d.data();
+      const sDate = safeToDate(data.createdAt);
       return {
         id: d.id, ...data,
-        timestamp: data.createdAt
-          ? data.createdAt.toDate().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+        timestamp: sDate
+          ? sDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
           : 'Just now',
       };
     });
@@ -269,7 +271,7 @@ export function subscribeToSuccessFeed(callback) {
     const fallbackQ = query(collection(db, 'success_feed'));
     onSnapshot(fallbackQ, (fSnap) => {
       const items = processSnap(fSnap);
-      items.sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)));
+      items.sort((a, b) => (safeToMillis(b.createdAt) - safeToMillis(a.createdAt)));
       callback(items);
     });
   });
