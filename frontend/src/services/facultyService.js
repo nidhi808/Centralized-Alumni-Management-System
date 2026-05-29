@@ -2,7 +2,7 @@ import { db } from '../firebase';
 import {
   collection, addDoc, getDocs, getDoc, doc, updateDoc,
   query, where, orderBy, onSnapshot, serverTimestamp, deleteDoc,
-  setDoc, arrayUnion, or
+  setDoc, arrayUnion, or, increment
 } from 'firebase/firestore';
 
 // ─── STATS ───────────────────────────────────────────────
@@ -92,9 +92,9 @@ export async function rsvpForEvent(eventId, userId) {
       rsvps: arrayUnion(eventId)
     });
 
-    // Optional: increment attendee count on event
+    // 3. Atomically increment attendees count (race-condition free and saves a read request!)
     await updateDoc(doc(db, 'events', eventId), {
-      attendees: (await getDoc(doc(db, 'events', eventId))).data()?.attendees + 1 || 1
+      attendees: increment(1)
     }).catch(() => {});
     
     return true;

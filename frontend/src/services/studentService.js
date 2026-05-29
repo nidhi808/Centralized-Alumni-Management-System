@@ -1,5 +1,5 @@
 import { db } from '../firebase';
-import { collection, query, where, onSnapshot, orderBy, doc, getDoc, updateDoc, addDoc, serverTimestamp, setDoc, arrayUnion } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, orderBy, doc, getDoc, updateDoc, addDoc, serverTimestamp, setDoc, arrayUnion, increment } from 'firebase/firestore';
 
 export function subscribeToApprovedEvents(callback) {
   // Fetch all events for students (we assume they are approved unless explicitly rejected or we do client-side filtering)
@@ -53,8 +53,9 @@ export async function rsvpForEvent(eventId, userId) {
       rsvps: arrayUnion(eventId)
     });
 
+    // 3. Atomically increment attendees count (race-condition free and saves a read request!)
     await updateDoc(doc(db, 'events', eventId), {
-      attendees: (await getDoc(doc(db, 'events', eventId))).data()?.attendees + 1 || 1
+      attendees: increment(1)
     }).catch(() => {});
     
     return true;
