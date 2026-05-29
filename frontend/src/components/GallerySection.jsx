@@ -2,8 +2,9 @@ import { useState, useEffect, useCallback } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import AnnouncementPanel from './AnnouncementPanel';
 import { getGalleryImages } from '../services/firestore';
-import buildingImg from '../assets/building.JPG';
-import gradImg from '../assets/graduation_ceremany.jpg';
+
+const buildingImg = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=1200&q=80";
+const gradImg = "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1200&q=80";
 
 export default function GallerySection() {
     const [galleryImages, setGalleryImages] = useState([]);

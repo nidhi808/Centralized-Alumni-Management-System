@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
 
-import hero1 from '../assets/grp1.jpg';
-import hero2 from '../assets/grp2.jpg';
-import hero3 from '../assets/guest.jpg';
+const hero1 = "https://images.unsplash.com/photo-1511632765486-a01980e01a18?w=1200&q=80";
+const hero2 = "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=1200&q=80";
+const hero3 = "https://images.unsplash.com/photo-1475721027785-f74eccf877e2?w=1200&q=80";
 
 const slides = [
     {
