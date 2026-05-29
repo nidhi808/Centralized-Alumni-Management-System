@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from '../config/firebase.js';
 import nodemailer from 'nodemailer';
+import { requireAdmin } from '../middlewares/auth.js';
 
 const router = express.Router();
 
@@ -14,7 +15,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // 2. The Student Approval Endpoint
-router.post('/approve-student', async (req, res) => {
+router.post('/approve-student', requireAdmin, async (req, res) => {
   const { studentId } = req.body;
 
   if (!studentId) {
@@ -88,7 +89,7 @@ router.post('/approve-student', async (req, res) => {
 });
 
 // 3. The Alumni Approval Endpoint
-router.post('/approve-alumni', async (req, res) => {
+router.post('/approve-alumni', requireAdmin, async (req, res) => {
   const { alumniId } = req.body;
 
   if (!alumniId) {
@@ -171,7 +172,7 @@ router.post('/approve-alumni', async (req, res) => {
 });
 
 // 4. The Faculty Approval Endpoint
-router.post('/approve-faculty', async (req, res) => {
+router.post('/approve-faculty', requireAdmin, async (req, res) => {
   const { facultyId } = req.body;
 
   if (!facultyId) {

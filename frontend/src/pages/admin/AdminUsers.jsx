@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import AdminLayout from '../../components/admin/AdminLayout';
 import { subscribeToUsersByRole, updateUserStatus, deleteUser } from '../../services/adminService';
 import { FaUserGraduate, FaChalkboardTeacher, FaUserTie, FaSearch, FaTimes, FaEye, FaTrash, FaBan, FaCheck } from 'react-icons/fa';
+import { useAuth } from '../../context/AuthContext';
 
 const TABS = [
   { key: 'alumni', label: 'Alumni', icon: FaUserGraduate, color: 'from-[#086490] to-[#0ea5e9]' },
@@ -83,6 +84,7 @@ function ProfileModal({ user, onClose }) {
 }
 
 export default function AdminUsers() {
+  const { currentUser } = useAuth();
   const [activeTab, setActiveTab] = useState('alumni');
   const [users, setUsers] = useState([]);
   const [search, setSearch] = useState('');
@@ -112,11 +114,17 @@ export default function AdminUsers() {
   };
 
   const handleApprove = async (u) => {
+    const token = currentUser ? await currentUser.getIdToken() : '';
+    const authHeaders = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`
+    };
+
     if (u.role === 'student') {
       try {
         const response = await fetch('http://localhost:5000/api/admin/approve-student', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({ studentId: u.id })
         });
         const resData = await response.json();
@@ -129,7 +137,7 @@ export default function AdminUsers() {
       try {
         const response = await fetch('http://localhost:5000/api/admin/approve-alumni', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({ alumniId: u.id })
         });
         const resData = await response.json();
@@ -142,7 +150,7 @@ export default function AdminUsers() {
       try {
         const response = await fetch('http://localhost:5000/api/admin/approve-faculty', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: authHeaders,
           body: JSON.stringify({ facultyId: u.id })
         });
         const resData = await response.json();

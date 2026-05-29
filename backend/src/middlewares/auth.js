@@ -1,4 +1,4 @@
-import { auth } from '../config/firebase.js';
+import { auth, db } from '../config/firebase.js';
 
 /**
  * Middleware to verify Firebase ID Tokens sent via Authorization header
@@ -33,4 +33,44 @@ export const requireAuth = async (req, res, next) => {
       message: 'Token has expired or is invalid.'
     });
   }
+};
+
+/**
+ * Middleware to ensure request comes from an authenticated Administrator
+ */
+export const requireAdmin = async (req, res, next) => {
+  await requireAuth(req, res, async () => {
+    try {
+      if (!db) {
+        // Fallback/Mock mode if Firestore is not configured yet
+        console.warn('[Admin Middleware] Firestore not initialized. Running mock verification...');
+        return next();
+      }
+
+      const userDoc = await db.collection('users').doc(req.user.uid).get();
+      if (!userDoc.exists) {
+        return res.status(403).json({
+          error: 'Forbidden',
+          message: 'User profile does not exist.'
+        });
+      }
+
+      const userData = userDoc.data();
+      if (userData.role !== 'admin') {
+        return res.status(403).json({
+          error: 'Forbidden',
+          message: 'Admin access required.'
+        });
+      }
+
+      req.adminUser = userData;
+      next();
+    } catch (error) {
+      console.error('[Admin Middleware] Error checking admin status:', error.message);
+      return res.status(500).json({
+        error: 'Internal Server Error',
+        message: 'Could not verify admin status.'
+      });
+    }
+  });
 };
