@@ -172,7 +172,8 @@ export function subscribeToDeptAlumni(dept, callback) {
 
 // ─── CONNECTIONS ─────────────────────────────────────────
 export async function sendConnectionRequest(fromId, toId, fromRole = 'student') {
-  return addDoc(collection(db, 'connections'), {
+  const connectionId = [fromId, toId].sort().join('_');
+  return setDoc(doc(db, 'connections', connectionId), {
     fromId,
     toId,
     fromRole,
