@@ -144,7 +144,7 @@ export default function StudentAlumniNetwork() {
 
                 <div className="relative z-10 border-t border-gray-100 dark:border-gray-700/50 pt-4">
                   {alum.allowStudentChat ? (() => {
-                    const conn = connections.find(c => c.toId === alum.id);
+                    const conn = connections.find(c => c.toId === alum.id || c.fromId === alum.id);
                     if (!conn) {
                       return (
                         <button

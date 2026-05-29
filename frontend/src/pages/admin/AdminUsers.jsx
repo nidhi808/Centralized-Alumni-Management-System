@@ -112,7 +112,22 @@ export default function AdminUsers() {
   };
 
   const handleApprove = async (u) => {
-    try { await updateUserStatus(u.id, 'approved'); } catch (e) {}
+    if (u.role === 'student') {
+      try {
+        const response = await fetch('http://localhost:5000/api/admin/approve-student', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ studentId: u.id })
+        });
+        const resData = await response.json();
+        if (!response.ok) throw new Error(resData.error || 'Failed to approve student');
+      } catch (err) {
+        console.warn("API approval failed, falling back to direct Firestore update:", err.message);
+        try { await updateUserStatus(u.id, 'approved'); } catch (e) {}
+      }
+    } else {
+      try { await updateUserStatus(u.id, 'approved'); } catch (e) {}
+    }
   };
 
   return (

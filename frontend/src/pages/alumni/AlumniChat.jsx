@@ -59,7 +59,7 @@ export default function AlumniChat() {
   };
 
   const filteredContacts = connections.filter(c => 
-    (getOtherId(c) || '').toLowerCase().includes(searchTerm.toLowerCase())
+    (c.otherName || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
