@@ -28,7 +28,7 @@ export default function DashboardSidebar({ role }) {
     ];
 
     const studentNavItems = [
-        { path: '/student-dashboard', name: 'Dashboard', icon: FaHome },
+        { path: '/student/dashboard', name: 'Dashboard', icon: FaHome },
         { path: '/student/events', name: 'Events & Workshops', icon: FaCalendarAlt },
         { path: '/student/network', name: 'Alumni Directory', icon: FaUsers },
         { path: '/student/chat', name: 'Mentorship Chat', icon: FaHandsHelping },

@@ -92,7 +92,8 @@ export default function App() {
                 <Route path="/login/:role" element={<RoleLogin />} />
 
                 {/* Student */}
-                <Route path="/student-dashboard" element={
+                <Route path="/student-dashboard" element={<Navigate to="/student/dashboard" replace />} />
+                <Route path="/student/dashboard" element={
                   <ProtectedRoute allowedRoles={['student']}><StudentHome /></ProtectedRoute>
                 } />
                 <Route path="/student/waiting-room" element={
@@ -169,6 +170,7 @@ export default function App() {
                 <Route path="/admin/success-feed" element={<AdminRoute><AdminSuccessFeed /></AdminRoute>} />
                 <Route path="/admin/donations"    element={<AdminRoute><AdminDonations /></AdminRoute>} />
                 <Route path="/admin/settings"     element={<AdminRoute><AdminSettings /></AdminRoute>} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           </BrowserRouter>

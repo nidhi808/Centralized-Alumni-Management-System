@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { FaGraduationCap, FaUserGraduate, FaChalkboardTeacher, FaUsers, FaUserShield } from 'react-icons/fa';
@@ -22,8 +22,17 @@ export default function Register() {
     const [loadingText, setLoadingText] = useState('Creating Account...');
     const [idCardFile, setIdCardFile] = useState(null);
 
-    const { signup } = useAuth();
+    const { currentUser, userRole, loading: authLoading, signup } = useAuth();
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (!authLoading && currentUser && userRole) {
+            if (userRole === 'student') navigate('/student/dashboard', { replace: true });
+            else if (userRole === 'faculty') navigate('/faculty/dashboard', { replace: true });
+            else if (userRole === 'alumni') navigate('/alumni/portal', { replace: true });
+            else if (userRole === 'admin') navigate('/admin/dashboard', { replace: true });
+        }
+    }, [currentUser, userRole, authLoading, navigate]);
 
     async function handleSubmit(e) {
         e.preventDefault();
@@ -85,16 +94,16 @@ export default function Register() {
             // Redirect based on role
             switch (role) {
                 case 'student':
-                    navigate('/student-dashboard');
+                    navigate('/student/dashboard');
                     break;
                 case 'faculty':
-                    navigate('/faculty-dashboard');
+                    navigate('/faculty/dashboard');
                     break;
                 case 'alumni':
-                    navigate('/alumni-dashboard');
+                    navigate('/alumni/portal');
                     break;
                 case 'admin':
-                    navigate('/admin-dashboard');
+                    navigate('/admin/dashboard');
                     break;
                 default:
                     navigate('/');

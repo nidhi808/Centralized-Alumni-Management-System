@@ -46,7 +46,16 @@ const roles = [
     export default function LoginSelector() {
         const navigate = useNavigate();
         const { currentUser, userRole, loading } = useAuth();
-    
+
+        useEffect(() => {
+            if (!loading && currentUser && userRole) {
+                if (userRole === 'student') navigate('/student/dashboard', { replace: true });
+                else if (userRole === 'faculty') navigate('/faculty/dashboard', { replace: true });
+                else if (userRole === 'alumni') navigate('/alumni/portal', { replace: true });
+                else if (userRole === 'admin') navigate('/admin/dashboard', { replace: true });
+            }
+        }, [currentUser, userRole, loading, navigate]);
+
         return (
             <div className="min-h-screen bg-surface dark:bg-gray-950 flex flex-col">
             {/* Header */}

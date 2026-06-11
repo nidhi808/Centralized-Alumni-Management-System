@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { FiMenu, FiX } from 'react-icons/fi';
 import { FaGraduationCap } from 'react-icons/fa';
 import ThemeToggle from './ThemeToggle';
+import { useAuth } from '../context/AuthContext';
 
 const navLinks = [
     { label: 'Home', href: '#home' },
@@ -14,6 +15,7 @@ const navLinks = [
 
 export default function Navbar() {
     const [open, setOpen] = useState(false);
+    const { currentUser, userRole, logout } = useAuth();
 
     return (
         <nav className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-lg border-b border-gray-100 dark:border-gray-800 shadow-sm">
@@ -48,12 +50,34 @@ export default function Navbar() {
                         <div className="ml-2">
                             <ThemeToggle />
                         </div>
-                        <Link
-                            to="/login"
-                            className="ml-3 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-primary-light hover:shadow-lg hover:shadow-primary/25 transition-all duration-300"
-                        >
-                            Login
-                        </Link>
+                        {currentUser ? (
+                            <div className="flex items-center gap-2">
+                                <Link
+                                    to={
+                                        userRole === 'student' ? '/student/dashboard' :
+                                        userRole === 'faculty' ? '/faculty/dashboard' :
+                                        userRole === 'alumni' ? '/alumni/portal' :
+                                        userRole === 'admin' ? '/admin/dashboard' : '/'
+                                    }
+                                    className="ml-3 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#086490] to-cyan-500 hover:shadow-lg hover:shadow-cyan-500/25 transition-all duration-300"
+                                >
+                                    Dashboard
+                                </Link>
+                                <button
+                                    onClick={logout}
+                                    className="ml-2 px-4 py-2 rounded-xl text-sm font-semibold text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors border border-red-200 dark:border-red-500/20"
+                                >
+                                    Logout
+                                </button>
+                            </div>
+                        ) : (
+                            <Link
+                                to="/login"
+                                className="ml-3 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-primary-light hover:shadow-lg hover:shadow-primary/25 transition-all duration-300"
+                            >
+                                Login
+                            </Link>
+                        )}
                     </div>
 
                     {/* Mobile Hamburger */}
@@ -85,13 +109,36 @@ export default function Navbar() {
                             {link.label}
                         </a>
                     ))}
-                    <Link
-                        to="/login"
-                        onClick={() => setOpen(false)}
-                        className="block text-center mt-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-primary-light"
-                    >
-                        Login
-                    </Link>
+                    {currentUser ? (
+                        <div className="space-y-2 mt-2">
+                            <Link
+                                to={
+                                    userRole === 'student' ? '/student/dashboard' :
+                                    userRole === 'faculty' ? '/faculty/dashboard' :
+                                    userRole === 'alumni' ? '/alumni/portal' :
+                                    userRole === 'admin' ? '/admin/dashboard' : '/'
+                                }
+                                onClick={() => setOpen(false)}
+                                className="block text-center px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-[#086490] to-cyan-500"
+                            >
+                                Dashboard
+                            </Link>
+                            <button
+                                onClick={() => { logout(); setOpen(false); }}
+                                className="w-full text-center px-5 py-2.5 rounded-xl text-sm font-semibold text-red-500 border border-red-200 dark:border-red-500/20 hover:bg-red-50 dark:hover:bg-red-500/10"
+                            >
+                                Logout
+                            </button>
+                        </div>
+                    ) : (
+                        <Link
+                            to="/login"
+                            onClick={() => setOpen(false)}
+                            className="block text-center mt-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-gradient-to-r from-primary to-primary-light"
+                        >
+                            Login
+                        </Link>
+                    )}
                 </div>
             </div>
         </nav>

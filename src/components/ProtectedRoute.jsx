@@ -16,7 +16,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
     if (allowedRoles && !allowedRoles.includes(userRole)) {
         // Redirect to their appropriate dashboard if they are logged in but wrong role
         if (userRole === 'admin') return <Navigate to="/admin/dashboard" replace />;
-        if (userRole === 'student') return <Navigate to="/student-dashboard" replace />;
+        if (userRole === 'student') return <Navigate to="/student/dashboard" replace />;
         if (userRole === 'faculty') return <Navigate to="/faculty/dashboard" replace />;
         if (userRole === 'alumni') return <Navigate to="/alumni/portal" replace />;
         return <Navigate to="/" replace />;
@@ -39,7 +39,7 @@ export default function ProtectedRoute({ children, allowedRoles }) {
             return <Navigate to="/student/waiting-room" replace />;
         }
     } else if (userRole === 'student' && userStatus !== 'pending_admin_approval' && location.pathname === '/student/waiting-room') {
-        return <Navigate to="/student-dashboard" replace />;
+        return <Navigate to="/student/dashboard" replace />;
     }
 
     return children;

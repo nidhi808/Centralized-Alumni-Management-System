@@ -1,7 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { FaGraduationCap, FaGoogle, FaLinkedinIn, FaFacebookF, FaUserShield, FaChalkboardTeacher, FaUserGraduate, FaUsers } from 'react-icons/fa';
 import { FiMail, FiLock, FiArrowLeft } from 'react-icons/fi';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/ThemeToggle';
 
@@ -62,12 +62,21 @@ export default function RoleLogin() {
     const [showEmail, setShowEmail] = useState(false);
 
     // Auth logic
-    const { login, loginWithGoogle, loginWithLinkedIn } = useAuth();
+    const { currentUser, userRole, loading: authLoading, login, loginWithGoogle, loginWithLinkedIn } = useAuth();
     const [email, setEmail] = useState('');
     const [rollNumber, setRollNumber] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        if (!authLoading && currentUser && userRole) {
+            if (userRole === 'student') navigate('/student/dashboard', { replace: true });
+            else if (userRole === 'faculty') navigate('/faculty/dashboard', { replace: true });
+            else if (userRole === 'alumni') navigate('/alumni/portal', { replace: true });
+            else if (userRole === 'admin') navigate('/admin/dashboard', { replace: true });
+        }
+    }, [currentUser, userRole, authLoading, navigate]);
 
     async function handleLogin(e) {
         e.preventDefault();
@@ -75,10 +84,10 @@ export default function RoleLogin() {
             setError('');
             setLoading(true);
             await login(email, password);
-            if (role === 'student') navigate('/student-dashboard');
-            else if (role === 'faculty') navigate('/faculty-dashboard');
-            else if (role === 'alumni') navigate('/alumni-dashboard');
-            else if (role === 'admin') navigate('/admin-dashboard');
+            if (role === 'student') navigate('/student/dashboard');
+            else if (role === 'faculty') navigate('/faculty/dashboard');
+            else if (role === 'alumni') navigate('/alumni/portal');
+            else if (role === 'admin') navigate('/admin/dashboard');
             else navigate('/');
         } catch (err) {
             setError('Failed to log in: ' + err.message);
@@ -91,10 +100,10 @@ export default function RoleLogin() {
             setError('');
             setLoading(true);
             await loginWithGoogle(role);
-            if (role === 'student') navigate('/student-dashboard');
-            else if (role === 'faculty') navigate('/faculty-dashboard');
-            else if (role === 'alumni') navigate('/alumni-dashboard');
-            else if (role === 'admin') navigate('/admin-dashboard');
+            if (role === 'student') navigate('/student/dashboard');
+            else if (role === 'faculty') navigate('/faculty/dashboard');
+            else if (role === 'alumni') navigate('/alumni/portal');
+            else if (role === 'admin') navigate('/admin/dashboard');
             else navigate('/');
         } catch (err) {
             setError('Failed to log in with Google: ' + err.message);

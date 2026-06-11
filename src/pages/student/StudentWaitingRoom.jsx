@@ -14,7 +14,7 @@ export default function StudentWaitingRoom() {
   // If they somehow get here but are approved, kick them to dashboard
   useEffect(() => {
     if (userStatus === 'approved') {
-      navigate('/student-dashboard');
+      navigate('/student/dashboard');
     }
   }, [userStatus, navigate]);
 
