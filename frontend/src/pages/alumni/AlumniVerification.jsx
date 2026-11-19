@@ -1,28 +1,37 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { FaGraduationCap, FaCheckCircle, FaHourglassHalf, FaShieldAlt } from 'react-icons/fa';
+import { FaGraduationCap, FaCheckCircle, FaHourglassHalf, FaShieldAlt, FaBriefcase, FaBuilding, FaIdCard } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
 
 export default function AlumniVerification() {
   const { currentUser, userStatus, logout } = useAuth();
   const navigate = useNavigate();
-  const [activeStep, setActiveStep] = useState(1);
+  const [activeStep, setActiveStep] = useState(2);
+  const [userData, setUserData] = useState(null);
 
-  // If they somehow get here but are approved, kick them to dashboard
+  // Real-time listener: The exact second admin clicks "Approve", automatically redirect into Portal!
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const unsub = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setUserData(data);
+        if (data.status === 'approved' || data.status === 'active') {
+          navigate('/alumni/portal');
+        }
+      }
+    });
+    return () => unsub();
+  }, [currentUser, navigate]);
+
   useEffect(() => {
     if (userStatus === 'approved') {
       navigate('/alumni/portal');
     }
   }, [userStatus, navigate]);
-
-  // Simulate progress animation for visual effect
-  useEffect(() => {
-    const timer1 = setTimeout(() => setActiveStep(2), 1500);
-    return () => clearTimeout(timer1);
-  }, []);
 
   const handleDemoApprove = async () => {
     if (!currentUser?.uid) return;
@@ -135,7 +144,33 @@ export default function AlumniVerification() {
             </div>
           </div>
 
-          <div className="mt-12 text-center border-t border-gray-100 dark:border-gray-800 pt-8">
+          {userData && (
+            <div className="my-6 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-700 text-left text-xs space-y-2">
+              <p className="font-bold text-gray-400 uppercase tracking-wider text-[11px] mb-1">Your Submitted Registration</p>
+              <div className="flex justify-between py-1 border-b border-gray-200/50 dark:border-gray-700/50">
+                <span className="text-gray-500">Name</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">{userData.name || 'Alumni Member'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-200/50 dark:border-gray-700/50">
+                <span className="text-gray-500">Department</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">{userData.dept || userData.department || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-200/50 dark:border-gray-700/50">
+                <span className="text-gray-500">Graduation Batch</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">Class of {userData.batch || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-gray-200/50 dark:border-gray-700/50">
+                <span className="text-gray-500">Company & Role</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200">{userData.roleInCompany || userData.role || 'N/A'} at {userData.company || 'N/A'}</span>
+              </div>
+              <div className="flex justify-between py-1">
+                <span className="text-gray-500">XIE ID / Roll No</span>
+                <span className="font-bold text-gray-800 dark:text-gray-200 font-mono">{userData.xieId || userData.rollNumber || 'N/A'}</span>
+              </div>
+            </div>
+          )}
+
+          <div className="mt-8 text-center border-t border-gray-100 dark:border-gray-800 pt-6">
             <p className="text-sm text-text-muted dark:text-gray-500 mb-6">
               This usually takes 1-2 business days. We will notify you via email once approved.
             </p>

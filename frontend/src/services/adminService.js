@@ -49,7 +49,15 @@ export function subscribeToUsersByRole(role, callback) {
 }
 
 export async function updateUserStatus(userId, status) {
-  await updateDoc(doc(db, 'users', userId), { status });
+  const updatePayload = {
+    status,
+    verified: status === 'approved' || status === 'active',
+    updatedAt: serverTimestamp()
+  };
+  if (status === 'approved' || status === 'active') {
+    updatePayload.approvedAt = serverTimestamp();
+  }
+  await updateDoc(doc(db, 'users', userId), updatePayload);
 }
 
 export async function deleteUser(userId) {

@@ -52,6 +52,36 @@ export function AuthProvider({ children }) {
             setUserStatus(initialStatus);
             return user;
         } catch (err) {
+            if (err.code === 'auth/email-already-in-use') {
+                try {
+                    // Try to sign in with the password provided
+                    const cred = await signInWithEmailAndPassword(auth, email, password);
+                    const user = cred.user;
+
+                    let initialStatus = 'approved';
+                    if (role === 'alumni') initialStatus = 'pending';
+                    if (role === 'student') initialStatus = 'pending_admin_approval';
+
+                    if (additionalData.name) {
+                        await updateProfile(user, { displayName: additionalData.name }).catch(() => {});
+                    }
+
+                    await setDoc(doc(db, "users", user.uid), {
+                        email: user.email,
+                        role: role,
+                        status: initialStatus,
+                        updatedAt: new Date(),
+                        ...additionalData
+                    }, { merge: true });
+
+                    setUserRole(role);
+                    setUserStatus(initialStatus);
+                    return user;
+                } catch (fallbackErr) {
+                    console.warn("Direct signin fallback failed:", fallbackErr.message);
+                    throw new Error("This email is already registered in Firebase Auth (likely via Google Login). Please delete it from Firebase Console > Authentication, or use another test email.");
+                }
+            }
             console.error("Signup failed.", err);
             throw err;
         }

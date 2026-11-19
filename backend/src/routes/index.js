@@ -1,6 +1,7 @@
 import express from 'express';
 import alumniRoutes from './alumni.js';
 import adminRoutes from './admin.js';
+import authRoutes from './auth.js';
 
 const router = express.Router();
 
@@ -14,6 +15,7 @@ router.get('/health', (req, res) => {
 });
 
 // Modular routes
+router.use('/auth', authRoutes);
 router.use('/alumni', alumniRoutes);
 router.use('/admin', adminRoutes);
 

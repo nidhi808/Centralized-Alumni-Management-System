@@ -123,22 +123,34 @@ export default function AdminDashboard() {
   const [clearing, setClearing] = useState(false);
 
   const handleClearDatabase = async () => {
-    if (!window.confirm('WARNING: This will delete ALL users, connections, and chats. This cannot be undone!')) return;
+    if (!window.confirm('This will delete all demo alumni, students, faculty, and test chats from Firestore, while preserving your current Admin account. Proceed?')) return;
     setClearing(true);
     try {
         const usersSnap = await getDocs(collection(db, 'users'));
-        usersSnap.forEach(async (d) => await deleteDoc(doc(db, 'users', d.id)));
+        for (const d of usersSnap.docs) {
+            const data = d.data();
+            // Preserve the logged-in admin user and any user with admin role
+            if (d.id === currentUser?.uid || data.role === 'admin' || data.email === currentUser?.email) {
+                console.log('Preserving Admin user:', d.id, data.email);
+                continue;
+            }
+            await deleteDoc(doc(db, 'users', d.id));
+        }
 
         const connSnap = await getDocs(collection(db, 'connections'));
-        connSnap.forEach(async (d) => await deleteDoc(doc(db, 'connections', d.id)));
+        for (const d of connSnap.docs) {
+            await deleteDoc(doc(db, 'connections', d.id));
+        }
 
         const adminMsgSnap = await getDocs(collection(db, 'admin_messages'));
-        adminMsgSnap.forEach(async (d) => await deleteDoc(doc(db, 'admin_messages', d.id)));
+        for (const d of adminMsgSnap.docs) {
+            await deleteDoc(doc(db, 'admin_messages', d.id));
+        }
 
-        alert('Database cleared successfully! You still need to delete Auth users from Firebase Console.');
+        alert('Demo users and test connections cleared successfully! Your Admin account is preserved.');
     } catch (error) {
-        console.error('Failed to clear database', error);
-        alert('Failed to clear database. Check console.');
+        console.error('Failed to clear demo data', error);
+        alert('Failed to clear database. Check console: ' + error.message);
     }
     setClearing(false);
   };
@@ -181,9 +193,9 @@ export default function AdminDashboard() {
             <button 
                 onClick={handleClearDatabase}
                 disabled={clearing}
-                className="ml-auto px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold shadow-lg text-sm transition-colors"
+                className="ml-auto px-4 py-2 bg-red-500 hover:bg-red-600 text-white rounded-xl font-bold shadow-lg text-xs md:text-sm transition-colors flex items-center gap-1.5"
             >
-                {clearing ? 'Clearing DB...' : 'Clear All DB Data (Test)'}
+                {clearing ? 'Cleaning Demo Data...' : '🧹 Wipe Demo Users (Keep Admin)'}
             </button>
           </div>
         </motion.div>

@@ -32,14 +32,14 @@ function AnimatedCounter({ value, duration = 2, prefix = '', suffix = '' }) {
   );
 }
 
-export default function ImpactStats() {
+export default function ImpactStats({ jobs = 0, mentored = 0, donations = 0 }) {
   const stats = [
     {
       id: 1,
       name: 'Jobs Referred',
-      value: 124,
+      value: jobs,
       icon: FaUserTie,
-      suffix: '+',
+      suffix: jobs > 0 ? '+' : '',
       color: 'from-blue-500 to-primary',
       bgLight: 'bg-blue-50 dark:bg-blue-900/20',
       iconColor: 'text-blue-600 dark:text-blue-400',
@@ -47,8 +47,9 @@ export default function ImpactStats() {
     {
       id: 2,
       name: 'Students Mentored',
-      value: 85,
+      value: mentored,
       icon: FaHandsHelping,
+      suffix: mentored > 0 ? '+' : '',
       color: 'from-emerald-400 to-teal-500',
       bgLight: 'bg-emerald-50 dark:bg-emerald-900/20',
       iconColor: 'text-emerald-600 dark:text-emerald-400',
@@ -56,9 +57,9 @@ export default function ImpactStats() {
     {
       id: 3,
       name: 'Total Donations',
-      value: 450,
+      value: donations,
       icon: FaRupeeSign,
-      suffix: 'k+',
+      suffix: donations >= 1000 ? 'k+' : '',
       prefix: '₹',
       color: 'from-accent-light to-accent',
       bgLight: 'bg-amber-50 dark:bg-amber-900/20',

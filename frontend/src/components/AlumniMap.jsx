@@ -20,14 +20,35 @@ const customMarkerIcon = L.divIcon({
 export default function AlumniMap() {
     const { dark } = useTheme();
     const [alumniLocations, setAlumniLocations] = useState([]);
+    const [mapStyle, setMapStyle] = useState('google-roadmap'); // 'google-roadmap', 'google-satellite', 'osm'
 
     useEffect(() => {
-        getAlumniLocations().then(data => setAlumniLocations(data));
+        getAlumniLocations().then(data => setAlumniLocations(data || []));
     }, []);
 
-    const tileUrl = dark
-        ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-        : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+    // High-detail tile sources that require NO API KEY and NO BILLING
+    const getTileConfig = () => {
+        switch (mapStyle) {
+            case 'google-satellite':
+                return {
+                    url: 'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+                    attribution: '&copy; Google Maps Satellite'
+                };
+            case 'osm':
+                return {
+                    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    attribution: '&copy; OpenStreetMap contributors'
+                };
+            case 'google-roadmap':
+            default:
+                return {
+                    url: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                    attribution: '&copy; Google Maps'
+                };
+        }
+    };
+
+    const tileConfig = getTileConfig();
 
     return (
         <section id="map" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
@@ -45,6 +66,40 @@ export default function AlumniMap() {
                 </p>
             </div>
 
+            {/* Map and Controls */}
+            <div className="flex justify-end mb-3 gap-2">
+                <button
+                    onClick={() => setMapStyle('google-roadmap')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                        mapStyle === 'google-roadmap'
+                            ? 'bg-primary text-white shadow'
+                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
+                    }`}
+                >
+                    🗺️ Google Maps
+                </button>
+                <button
+                    onClick={() => setMapStyle('google-satellite')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                        mapStyle === 'google-satellite'
+                            ? 'bg-primary text-white shadow'
+                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
+                    }`}
+                >
+                    🛰️ Satellite
+                </button>
+                <button
+                    onClick={() => setMapStyle('osm')}
+                    className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+                        mapStyle === 'osm'
+                            ? 'bg-primary text-white shadow'
+                            : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700'
+                    }`}
+                >
+                    🌍 OpenStreetMap
+                </button>
+            </div>
+
             {/* Map */}
             <div className="rounded-2xl overflow-hidden shadow-2xl border border-gray-100 dark:border-gray-700 bg-white dark:bg-gray-800 p-2">
                 <div className="rounded-xl overflow-hidden">
@@ -58,8 +113,10 @@ export default function AlumniMap() {
                         className="z-0"
                     >
                         <TileLayer
-                            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/">CARTO</a>'
-                            url={tileUrl}
+                            key={mapStyle}
+                            attribution={tileConfig.attribution}
+                            url={tileConfig.url}
+                            maxZoom={20}
                         />
                         <MarkerClusterGroup
                             chunkedLoading
