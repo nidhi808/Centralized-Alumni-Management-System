@@ -62,7 +62,7 @@ export default function RoleLogin() {
     const [showEmail, setShowEmail] = useState(false);
 
     // Auth logic
-    const { currentUser, userRole, loading: authLoading, login, loginWithGoogle, loginWithLinkedIn } = useAuth();
+    const { currentUser, userRole, userStatus, loading: authLoading, login, loginWithGoogle, loginWithLinkedIn } = useAuth();
     const [email, setEmail] = useState('');
     const [rollNumber, setRollNumber] = useState('');
     const [password, setPassword] = useState('');
@@ -71,12 +71,12 @@ export default function RoleLogin() {
 
     useEffect(() => {
         if (!authLoading && currentUser && userRole) {
-            if (userRole === 'student') navigate('/student/dashboard', { replace: true });
-            else if (userRole === 'faculty') navigate('/faculty/dashboard', { replace: true });
-            else if (userRole === 'alumni') navigate('/alumni/portal', { replace: true });
+            if (userRole === 'student') navigate(userStatus === 'approved' ? '/student/dashboard' : '/student/waiting-room', { replace: true });
+            else if (userRole === 'faculty') navigate(userStatus === 'approved' ? '/faculty/dashboard' : '/faculty/verification', { replace: true });
+            else if (userRole === 'alumni') navigate(userStatus === 'approved' ? '/alumni/portal' : '/alumni/verification', { replace: true });
             else if (userRole === 'admin') navigate('/admin/dashboard', { replace: true });
         }
-    }, [currentUser, userRole, authLoading, navigate]);
+    }, [currentUser, userRole, userStatus, authLoading, navigate]);
 
     async function handleLogin(e) {
         e.preventDefault();

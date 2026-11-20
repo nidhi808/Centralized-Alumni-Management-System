@@ -42,5 +42,14 @@ export default function ProtectedRoute({ children, allowedRoles }) {
         return <Navigate to="/student/dashboard" replace />;
     }
 
+    // Special verification check for faculty
+    if (userRole === 'faculty' && (userStatus === 'pending' || userStatus === 'pending_admin_approval')) {
+        if (location.pathname !== '/faculty/verification') {
+            return <Navigate to="/faculty/verification" replace />;
+        }
+    } else if (userRole === 'faculty' && userStatus !== 'pending' && userStatus !== 'pending_admin_approval' && location.pathname === '/faculty/verification') {
+        return <Navigate to="/faculty/dashboard" replace />;
+    }
+
     return children;
 }

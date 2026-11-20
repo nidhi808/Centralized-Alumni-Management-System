@@ -41,6 +41,7 @@ const FacultyChatHub = lazy(() => import('./pages/faculty/FacultyChatHub'));
 const FacultyProfile = lazy(() => import('./pages/faculty/FacultyProfile'));
 const FacultySettings = lazy(() => import('./pages/faculty/FacultySettings'));
 const FacultyDonation = lazy(() => import('./pages/faculty/FacultyDonation'));
+const FacultyVerification = lazy(() => import('./pages/faculty/FacultyVerification'));
 
 // Admin Panel Pages (lazy loaded for performance)
 const AdminDashboard    = lazy(() => import('./pages/admin/AdminDashboard'));
@@ -117,6 +118,7 @@ export default function App() {
 
                 {/* Faculty redirects + routes */}
                 <Route path="/faculty-dashboard" element={<Navigate to="/faculty/dashboard" replace />} />
+                <Route path="/faculty/verification" element={<ProtectedRoute allowedRoles={['faculty']}><FacultyVerification /></ProtectedRoute>} />
                 <Route path="/faculty/dashboard"     element={<ProtectedRoute allowedRoles={['faculty']}><FacultyDashboard /></ProtectedRoute>} />
                 <Route path="/faculty/events"        element={<ProtectedRoute allowedRoles={['faculty']}><FacultyEvents /></ProtectedRoute>} />
                 <Route path="/faculty/announcements" element={<ProtectedRoute allowedRoles={['faculty']}><FacultyAnnouncements /></ProtectedRoute>} />

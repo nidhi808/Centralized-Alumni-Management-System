@@ -90,6 +90,17 @@ This document serves as the **single source of truth** for all implemented miles
 - **System Architecture & User Flow**: Created production-grade Mermaid diagrams (System Architecture Flowchart + User Flow Sequence Diagram) matching enterprise standards.
 - **Complete Institutional README**: Documented problem statement, approach, full tech stack tables, API endpoint documentation, and copyright assignment to Miss Nidhi Vekhande / XIE.
 
+### 🏛️ Sprint 9: Faculty Verification Pipeline & Live Email Approval
+- **Dedicated Faculty Waiting Room (`FacultyVerification.jsx`)**:
+  - Built institutional verification screen matching Student and Alumni flows (timeline progress tracker, submitted credentials summary, sign-out).
+  - Integrated real-time `onSnapshot` listener on `users/{uid}` so when an admin approves, the screen automatically and seamlessly transitions to the dashboard without a page refresh.
+- **Routing & Registration Guards**:
+  - `ProtectedRoute.jsx`: Intercepts unapproved faculty members (`status: 'pending'`) and routes them to `/faculty/verification`.
+  - `Register.jsx`: Sets faculty registration status to `pending` and redirects to `/faculty/verification`.
+  - `RoleLogin.jsx`: Directs pending faculty logins to the verification waiting room instead of letting unapproved users access the faculty portal.
+- **Admin Approval & Email Dispatch**:
+  - Admin clicks approve in `/admin/users` ➔ Firestore updates `status: 'approved'` ➔ Backend `/api/admin/approve-faculty` sends branded "Access Granted" HTML email to the faculty member.
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix

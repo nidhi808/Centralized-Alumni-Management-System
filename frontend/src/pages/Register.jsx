@@ -121,17 +121,22 @@ export default function Register() {
   const [otpMessage, setOtpMessage] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
 
-  const { currentUser, userRole, loading: authLoading, signup } = useAuth();
+  const { currentUser, userRole, userStatus, loading: authLoading, signup } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     if (!authLoading && currentUser && userRole) {
-      if (userRole === 'student') navigate('/student/dashboard', { replace: true });
-      else if (userRole === 'faculty') navigate('/faculty/dashboard', { replace: true });
-      else if (userRole === 'alumni') navigate('/alumni/portal', { replace: true });
-      else if (userRole === 'admin') navigate('/admin/dashboard', { replace: true });
+      if (userRole === 'student') {
+        navigate(userStatus === 'approved' ? '/student/dashboard' : '/student/waiting-room', { replace: true });
+      } else if (userRole === 'faculty') {
+        navigate(userStatus === 'approved' ? '/faculty/dashboard' : '/faculty/verification', { replace: true });
+      } else if (userRole === 'alumni') {
+        navigate(userStatus === 'approved' ? '/alumni/portal' : '/alumni/verification', { replace: true });
+      } else if (userRole === 'admin') {
+        navigate('/admin/dashboard', { replace: true });
+      }
     }
-  }, [currentUser, userRole, authLoading, navigate]);
+  }, [currentUser, userRole, userStatus, authLoading, navigate]);
 
   // Handle Photo selection & compression
   const handlePhotoSelect = async (e) => {
@@ -312,7 +317,7 @@ export default function Register() {
           navigate('/student/waiting-room');
           break;
         case 'faculty':
-          navigate('/faculty/dashboard');
+          navigate('/faculty/verification');
           break;
         case 'alumni':
           navigate('/alumni/verification');
