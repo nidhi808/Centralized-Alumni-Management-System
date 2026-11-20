@@ -112,8 +112,20 @@ export default function RoleLogin() {
     }
 
     async function handleLinkedInLogin() {
-        // Mock LinkedIn Login for demo purposes
-        setError('LinkedIn Login is currently in demo mode. Please use Google or Email to sign in for now!');
+        try {
+            setError('');
+            setLoading(true);
+            await loginWithLinkedIn(role);
+            if (role === 'student') navigate('/student/dashboard');
+            else if (role === 'faculty') navigate('/faculty/dashboard');
+            else if (role === 'alumni') navigate('/alumni/portal');
+            else if (role === 'admin') navigate('/admin/dashboard');
+            else navigate('/');
+        } catch (err) {
+            setError('Failed to log in with LinkedIn: ' + err.message);
+        } finally {
+            setLoading(false);
+        }
     }
 
 
