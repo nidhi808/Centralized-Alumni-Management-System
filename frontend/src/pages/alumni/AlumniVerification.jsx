@@ -4,7 +4,7 @@ import { FaGraduationCap, FaCheckCircle, FaHourglassHalf, FaShieldAlt, FaBriefca
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../firebase';
-import { doc, updateDoc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 
 export default function AlumniVerification() {
   const { currentUser, userStatus, logout } = useAuth();
@@ -32,16 +32,6 @@ export default function AlumniVerification() {
       navigate('/alumni/portal');
     }
   }, [userStatus, navigate]);
-
-  const handleDemoApprove = async () => {
-    if (!currentUser?.uid) return;
-    try {
-      await updateDoc(doc(db, 'users', currentUser.uid), { status: 'approved' });
-      window.location.reload();
-    } catch (e) {
-      console.error("Failed to auto-approve", e);
-    }
-  };
 
   const steps = [
     {
@@ -174,17 +164,6 @@ export default function AlumniVerification() {
             <p className="text-sm text-text-muted dark:text-gray-500 mb-6">
               This usually takes 1-2 business days. We will notify you via email once approved.
             </p>
-
-            {/* DEMO BYPASS BUTTON */}
-            <div className="p-4 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-2xl mb-6 shadow-sm">
-              <p className="text-xs text-orange-600 dark:text-orange-400 mb-2 font-black uppercase tracking-wider">Developer Bypas</p>
-              <button 
-                onClick={handleDemoApprove}
-                className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all w-full sm:w-auto"
-              >
-                Approve My Account Now
-              </button>
-            </div>
 
             <button
               onClick={() => logout()}

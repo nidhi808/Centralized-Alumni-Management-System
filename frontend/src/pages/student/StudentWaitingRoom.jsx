@@ -4,35 +4,33 @@ import { FaGraduationCap, FaCheckCircle, FaHourglassHalf, FaShieldAlt } from 're
 import { useAuth } from '../../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 
 export default function StudentWaitingRoom() {
   const { currentUser, userStatus, logout } = useAuth();
   const navigate = useNavigate();
-  const [activeStep, setActiveStep] = useState(1);
+  const [activeStep, setActiveStep] = useState(2);
 
-  // If they somehow get here but are approved, kick them to dashboard
+  // Real-time listener: The exact second admin clicks "Approve", automatically redirect into Dashboard!
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    const unsub = onSnapshot(doc(db, 'users', currentUser.uid), (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        if (data.status === 'approved' || data.status === 'active') {
+          navigate('/student/dashboard');
+        }
+      }
+    });
+    return () => unsub();
+  }, [currentUser, navigate]);
+
+  // If already approved in context, redirect immediately
   useEffect(() => {
     if (userStatus === 'approved') {
       navigate('/student/dashboard');
     }
   }, [userStatus, navigate]);
-
-  // Simulate progress animation for visual effect
-  useEffect(() => {
-    const timer1 = setTimeout(() => setActiveStep(2), 1500);
-    return () => clearTimeout(timer1);
-  }, []);
-
-  const handleDemoApprove = async () => {
-    if (!currentUser?.uid) return;
-    try {
-      await updateDoc(doc(db, 'users', currentUser.uid), { status: 'approved' });
-      window.location.reload();
-    } catch (e) {
-      console.error("Failed to auto-approve", e);
-    }
-  };
 
   const steps = [
     {
@@ -139,17 +137,6 @@ export default function StudentWaitingRoom() {
             <p className="text-sm text-text-muted dark:text-gray-500 mb-6">
               This usually takes 1-2 business days. We will notify you via email once approved.
             </p>
-
-            {/* DEMO BYPASS BUTTON */}
-            <div className="p-4 bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-2xl mb-6 shadow-sm">
-              <p className="text-xs text-orange-600 dark:text-orange-400 mb-2 font-black uppercase tracking-wider">Developer Bypass</p>
-              <button 
-                onClick={handleDemoApprove}
-                className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2.5 rounded-xl text-sm font-bold shadow-md transition-all w-full sm:w-auto"
-              >
-                Approve My Account Now
-              </button>
-            </div>
 
             <button
               onClick={() => logout()}
