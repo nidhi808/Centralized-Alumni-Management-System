@@ -91,67 +91,61 @@ Higher education institutions like engineering colleges face significant challen
 
 ```mermaid
 flowchart TD
-    %% Styling Definitions
-    classDef client fill:#E0F2FE,stroke:#0284C7,stroke-width:2px,color:#0369A1;
-    classDef gateway fill:#F3E8FF,stroke:#9333EA,stroke-width:2px,color:#6B21A8;
-    classDef service fill:#FEF3C7,stroke:#D97706,stroke-width:2px,color:#92400E;
-    classDef data fill:#DCFCE7,stroke:#16A34A,stroke-width:2px,color:#15803D;
-    classDef ext fill:#FFE4E6,stroke:#E11D48,stroke-width:2px,color:#9F1239;
-
-    subgraph CLIENT_LAYER["🖥️ Client Presentation Layer (React 19 + Vite)"]
-        UI_ADMIN["Admin Portal<br/>(Approvals, Analytics, Logs)"]:::client
-        UI_ALUMNI["Alumni Portal<br/>(Mentorship, Jobs, Profile)"]:::client
-        UI_STUDENT["Student Portal<br/>(Network, Mentors, Events)"]:::client
-        UI_FACULTY["Faculty Portal<br/>(Directory, Research, News)"]:::client
-        STATE_CTX["AuthContext & UI State<br/>(React Hooks & Framer Motion)"]:::client
+    subgraph ClientLayer["Client Presentation Layer (React 19 + Vite)"]
+        UI_Admin["Admin Portal<br>(Approvals, Analytics, Logs)"]
+        UI_Alumni["Alumni Portal<br>(Mentorship, Jobs, Profile)"]
+        UI_Student["Student Portal<br>(Network, Mentors, Events)"]
+        UI_Faculty["Faculty Portal<br>(Directory, Research, News)"]
+        State_Ctx["AuthContext & UI State<br>(React Hooks & Framer Motion)"]
     end
 
-    subgraph BACKEND_GATEWAY["⚙️ Backend API Gateway (Node.js + Express)"]
-        AUTH_MW["Auth Middleware<br/>(Token Extraction & Dev Bypass)"]:::gateway
-        ADMIN_ROUTE["Admin Router<br/>(/api/admin/approve-*)"]:::gateway
-        AUTH_ROUTE["Auth Router<br/>(/api/auth/send-otp)"]:::gateway
-        ALUMNI_ROUTE["Alumni Router<br/>(/api/alumni/*)"]:::gateway
+    subgraph BackendGateway["Backend API Gateway (Node.js + Express)"]
+        Auth_MW["Auth Middleware<br>(Token Extraction & Dev Bypass)"]
+        Admin_Route["Admin Router<br>(/api/admin/approve-*)"]
+        Auth_Route["Auth Router<br>(/api/auth/send-otp)"]
+        Alumni_Route["Alumni Router<br>(/api/alumni/*)"]
     end
 
-    subgraph FIREBASE_LAYER["☁️ Firebase Cloud Infrastructure"]
-        FIRE_AUTH["Firebase Auth<br/>(Email/Pass, Google, LinkedIn OIDC)"]:::data
-        FIRESTORE[("Cloud Firestore<br/>(Real-Time NoSQL Database)")]:::data
-        STORAGE_BASE64["Storage & Image Engine<br/>(Lightweight Base64 Compression)"]:::data
-        SEC_RULES["Firestore Security Rules<br/>(RBAC & Admin Privilege Checks)"]:::data
+    subgraph FirebaseLayer["Firebase Cloud Infrastructure"]
+        Fire_Auth["Firebase Auth<br>(Email/Pass, Google, LinkedIn OIDC)"]
+        Firestore[("Cloud Firestore<br>(Real-Time NoSQL Database)")]
+        Storage_Base64["Storage & Image Engine<br>(Lightweight Base64 Compression)"]
+        Sec_Rules["Firestore Security Rules<br>(RBAC & Admin Privilege Checks)"]
     end
 
-    subgraph NOTIFICATION_ENGINE["📬 Notification & Output Services"]
-        NODEMAILER["Nodemailer Engine<br/>(Gmail SMTP Relay)"]:::service
-        PDF_ENGINE["Client PDF Generator<br/>(jsPDF + html2canvas)"]:::service
-        MAP_ENGINE["MapLibre GL / Leaflet<br/>(GeoJSON Clustering)"]:::service
+    subgraph NotificationEngine["Notification & Output Services"]
+        Nodemailer["Nodemailer Engine<br>(Gmail SMTP Relay)"]
+        PDF_Engine["Client PDF Generator<br>(jsPDF + html2canvas)"]
+        Map_Engine["MapLibre GL / Leaflet<br>(GeoJSON Clustering)"]
     end
 
     %% Client Interactions
-    UI_ADMIN --> STATE_CTX
-    UI_ALUMNI --> STATE_CTX
-    UI_STUDENT --> STATE_CTX
-    UI_FACULTY --> STATE_CTX
+    UI_Admin --> State_Ctx
+    UI_Alumni --> State_Ctx
+    UI_Student --> State_Ctx
+    UI_Faculty --> State_Ctx
 
     %% Direct Firebase Subscriptions
-    STATE_CTX <-->|"Real-Time Data Sync (onSnapshot)"| FIRESTORE
-    STATE_CTX <-->|"Session & Credentials"| FIRE_AUTH
-    STATE_CTX -->|"Photo / Cover Compression"| STORAGE_BASE64
-    STATE_CTX -->|"Receipt Generation"| PDF_ENGINE
-    STATE_CTX -->|"Geo Tracking"| MAP_ENGINE
+    State_Ctx -->|"Real-Time Sync (onSnapshot)"| Firestore
+    Firestore -->|"Live Snapshot Diffs"| State_Ctx
+    State_Ctx -->|"Session & Credentials"| Fire_Auth
+    State_Ctx -->|"Photo / Cover Compression"| Storage_Base64
+    State_Ctx -->|"Receipt Generation"| PDF_Engine
+    State_Ctx -->|"Geo Tracking"| Map_Engine
 
     %% Backend API Invocations
-    UI_ADMIN -->|"Admin Actions (HTTP POST)"| AUTH_MW
-    AUTH_MW --> ADMIN_ROUTE
-    AUTH_MW --> AUTH_ROUTE
-    AUTH_MW --> ALUMNI_ROUTE
+    UI_Admin -->|"Admin Actions (HTTP POST)"| Auth_MW
+    Auth_MW --> Admin_Route
+    Auth_MW --> Auth_Route
+    Auth_MW --> Alumni_Route
 
     %% Backend to Firebase & External Services
-    ADMIN_ROUTE -->|"Verify & Unlock Status"| FIRESTORE
-    ADMIN_ROUTE -->|"Trigger Access Granted Email"| NODEMAILER
-    FIRESTORE --- SEC_RULES
+    Admin_Route -->|"Verify & Unlock Status"| Firestore
+    Admin_Route -->|"Trigger Access Granted Email"| Nodemailer
+    Sec_Rules -.->|"Enforces Security"| Firestore
 
     %% Outgoing Services
-    NODEMAILER -->|"Automated HTML Mails"| EXT_USER["User Inbox (Gmail/College Email)"]:::ext
+    Nodemailer -->|"Automated HTML Mails"| Ext_User["User Inbox (Gmail / College Email)"]
 ```
 
 ---
@@ -161,13 +155,13 @@ flowchart TD
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as 🎓 New User (Student/Alumni/Faculty)
-    participant UI as 💻 Frontend (React 19)
-    participant Auth as 🔐 Firebase Auth
-    participant DB as 🗄️ Cloud Firestore
-    participant API as ⚙️ Express Backend
-    participant Mail as 📧 Nodemailer (Gmail SMTP)
-    actor Admin as 🛡️ College Administrator
+    actor User as "New User (Student / Alumni / Faculty)"
+    participant UI as "Frontend (React 19)"
+    participant Auth as "Firebase Auth"
+    participant DB as "Cloud Firestore"
+    participant API as "Express Backend"
+    participant Mail as "Nodemailer (Gmail SMTP)"
+    actor Admin as "College Administrator"
 
     %% 1. Registration Phase
     Note over User, UI: Phase 1: Onboarding & Identity Capture
@@ -186,7 +180,7 @@ sequenceDiagram
     UI->>DB: updateDoc(users/UID, { status: "approved" })
     UI->>API: POST /api/admin/approve-alumni { alumniId, email, name }
     API->>Mail: sendMail() with branded "Access Granted" HTML template
-    Mail-->>User: Delivers "🎓 Access Granted: Dashboard Unlocked" Email
+    Mail-->>User: Delivers "Access Granted: Dashboard Unlocked" Email
 
     %% 3. Post-Approval Interaction Phase
     Note over User, DB: Phase 3: Active Networking & Mentorship
@@ -339,22 +333,23 @@ AlumniConneXIE integrates multi-tiered, industry-standard cryptographic algorith
 flowchart LR
     subgraph IN_TRANSIT["1. Data in Transit (Network Security)"]
         TLS["TLS 1.3 / HTTPS Tunnel"]
-        TLS --- CIPH1["AES-128/256-GCM"]
-        TLS --- CIPH2["ChaCha20-Poly1305"]
-        TLS --- EXCH["ECDHE Key Exchange"]
+        TLS --> CIPH1["AES-128/256-GCM"]
+        TLS --> CIPH2["ChaCha20-Poly1305"]
+        TLS --> EXCH["ECDHE Key Exchange"]
     end
 
     subgraph AT_REST["2. Data at Rest (Storage Security)"]
         FST[("Cloud Firestore Documents")]
-        FST --- AES256["FIPS 140-2 AES-256 Hardware Encryption"]
         CST[("Cloud Storage Buckets")]
-        CST --- AES256
+        AES256["FIPS 140-2 AES-256 Hardware Encryption"]
+        FST --> AES256
+        CST --> AES256
     end
 
     subgraph AUTH_LAYER["3. Authentication & Signatures"]
-        PASS["User Passwords"] --- SCRYPT["Modified scrypt & bcrypt (Salted + Hardened)"]
-        TOK["Firebase ID Tokens"] --- RS256["RS256 (RSA 2048-bit Asymmetric + SHA-256)"]
-        SMTP["SMTP Mail Dispatch"] --- STARTTLS["STARTTLS (Encrypted Email Channel)"]
+        PASS["User Passwords"] --> SCRYPT["Modified scrypt & bcrypt (Salted + Hardened)"]
+        TOK["Firebase ID Tokens"] --> RS256["RS256 (RSA 2048-bit Asymmetric + SHA-256)"]
+        SMTP["SMTP Mail Dispatch"] --> STARTTLS["STARTTLS (Encrypted Email Channel)"]
     end
 ```
 
@@ -384,19 +379,19 @@ To minimize network latency, reduce redundant cloud database operations, and ena
 
 ```mermaid
 flowchart TD
-    subgraph CLIENT["Frontend Caching Tiers"]
-        C1["Browser HTTP Cache<br/>(Content-Hashed Vite Chunks)"]
-        C2["LocalStorage & Session<br/>(Auth State & Dark/Light Themes)"]
-        C3["Firestore SDK In-Memory Cache<br/>(Active Document Listeners & Diffs)"]
-        C4["IndexedDB Persistent Cache<br/>(Offline-First Query Snapshot Fallback)"]
+    subgraph ClientTiers["Frontend Caching Tiers"]
+        C1["Browser HTTP Cache<br>(Content-Hashed Vite Chunks)"]
+        C2["LocalStorage & Session<br>(Auth State & Dark/Light Themes)"]
+        C3["Firestore SDK In-Memory Cache<br>(Active Document Listeners & Diffs)"]
+        C4["IndexedDB Persistent Cache<br>(Offline-First Query Snapshot Fallback)"]
     end
 
-    subgraph SERVER["Backend Caching Tiers"]
-        S1["RAM In-Memory Map Cache<br/>(10-Minute Expiring OTP Store)"]
-        S2["HTTP Cache-Control Headers<br/>(Static API Metadata Responses)"]
+    subgraph ServerTiers["Backend Caching Tiers"]
+        S1["RAM In-Memory Map Cache<br>(10-Minute Expiring OTP Store)"]
+        S2["HTTP Cache-Control Headers<br>(Static API Metadata Responses)"]
     end
 
-    CLIENT --> SERVER
+    C3 -.->|"Synchronizes With Cloud"| S1
 ```
 
 ### Current vs. Extensible Caching Matrix
