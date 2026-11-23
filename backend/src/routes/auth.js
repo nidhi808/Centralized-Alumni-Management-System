@@ -1,9 +1,15 @@
 import 'dotenv/config';
 import express from 'express';
 import nodemailer from 'nodemailer';
+import { db } from '../config/firebase.js';
+import { otpSendLimiter, otpVerifyLimiter } from '../middlewares/rateLimiter.js';
 
 const router = express.Router();
 
+/**
+ * Configure Nodemailer SMTP Transporter
+ * Supports Gmail App Passwords with graceful fallback
+ */
 function getTransporter() {
   const user = (process.env.ADMIN_EMAIL || 'alumniconnect28@gmail.com').trim();
   const pass = (process.env.ADMIN_EMAIL_PASS || '').replace(/\s+/g, '');
@@ -13,14 +19,87 @@ function getTransporter() {
   });
 }
 
-// In-memory OTP storage (email -> { otp, expiresAt })
-const otpStore = new Map();
+// In-memory OTP storage fallback (email -> { otp, expiresAt, attempts })
+const memoryOtpStore = new Map();
+
+/**
+ * Helper: Save OTP to Firestore (Persistent) with RAM Fallback
+ */
+async function saveOtp(email, otp, expiresAt) {
+  // Always update memory store
+  memoryOtpStore.set(email, { otp, expiresAt, attempts: 0 });
+
+  // Persist to Cloud Firestore for distributed multi-server durability
+  if (db) {
+    try {
+      await db.collection('otps').doc(email).set({
+        otp,
+        expiresAt,
+        createdAt: Date.now(),
+        attempts: 0
+      });
+    } catch (err) {
+      console.warn('[OTP Persistence] Firestore write skipped (using RAM fallback):', err.message);
+    }
+  }
+}
+
+/**
+ * Helper: Retrieve OTP record from Firestore with RAM Fallback
+ */
+async function getOtpRecord(email) {
+  if (db) {
+    try {
+      const snap = await db.collection('otps').doc(email).get();
+      if (snap.exists) {
+        return snap.data();
+      }
+    } catch (err) {
+      console.warn('[OTP Persistence] Firestore read skipped (using RAM fallback):', err.message);
+    }
+  }
+  return memoryOtpStore.get(email) || null;
+}
+
+/**
+ * Helper: Delete OTP after verification or expiry
+ */
+async function deleteOtp(email) {
+  memoryOtpStore.delete(email);
+  if (db) {
+    try {
+      await db.collection('otps').doc(email).delete();
+    } catch (err) {
+      // Ignore cleanup error
+    }
+  }
+}
+
+/**
+ * Helper: Increment failed attempts count for brute-force mitigation
+ */
+async function incrementAttempts(email, currentAttempts) {
+  const updatedAttempts = (currentAttempts || 0) + 1;
+  const mem = memoryOtpStore.get(email);
+  if (mem) {
+    mem.attempts = updatedAttempts;
+  }
+  if (db) {
+    try {
+      await db.collection('otps').doc(email).update({ attempts: updatedAttempts });
+    } catch (err) {
+      // Fallback handled in memory
+    }
+  }
+  return updatedAttempts;
+}
 
 /**
  * POST /api/auth/send-otp
  * Body: { email }
+ * Protected by strict otpSendLimiter (max 5 requests per 15 min per IP)
  */
-router.post('/send-otp', async (req, res) => {
+router.post('/send-otp', otpSendLimiter, async (req, res) => {
   const { email } = req.body;
   if (!email || !email.includes('@')) {
     return res.status(400).json({ error: 'Valid email is required' });
@@ -28,7 +107,10 @@ router.post('/send-otp', async (req, res) => {
 
   const normalizedEmail = email.toLowerCase().trim();
   const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  otpStore.set(normalizedEmail, { otp, expiresAt: Date.now() + 10 * 60 * 1000 });
+  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes TTL
+
+  // Persist OTP (Solves Weak Point 1: In-Memory Only Loss)
+  await saveOtp(normalizedEmail, otp, expiresAt);
 
   const mailOptions = {
     from: `"AlumniConneXIE Verification" <${process.env.ADMIN_EMAIL || 'alumniconnect28@gmail.com'}>`,
@@ -55,17 +137,26 @@ router.post('/send-otp', async (req, res) => {
     `
   };
 
-  // Send actual email via Nodemailer
+  // Dispatch Email with Quota & Error Handling (Solves Weak Point 2)
   try {
     const transporter = getTransporter();
     const info = await transporter.sendMail(mailOptions);
-    console.log(`[Nodemailer SUCCESS] Verification OTP actually sent to ${normalizedEmail}. MessageId:`, info.messageId);
+    console.log(`[Nodemailer SUCCESS] Verification OTP sent to ${normalizedEmail}. MessageId:`, info.messageId);
     return res.json({
       success: true,
       message: `Verification code sent to ${normalizedEmail}! Please check your email inbox.`
     });
   } catch (error) {
     console.error(`[Nodemailer FAILED for ${normalizedEmail}]:`, error.message);
+
+    // Specific detection for Gmail Daily Sending Quota (Weak Point 2 Alert)
+    if (error.message.includes('Daily user-sending quota exceeded') || error.message.includes('550 5.4.5')) {
+      console.error('[CRITICAL] Gmail daily sending quota (500-2,000 emails) reached. Consider switching to Resend/SendGrid.');
+      return res.status(503).json({
+        error: 'Email service daily quota reached. Please notify administrator or try again later.'
+      });
+    }
+
     if (
       error.message.includes('Username and Password not accepted') || 
       error.message.includes('BadCredentials') || 
@@ -75,6 +166,7 @@ router.post('/send-otp', async (req, res) => {
         error: 'Gmail Authentication Rejected: Google requires a 16-character App Password (not your standard password) in backend/.env'
       });
     }
+
     return res.status(500).json({
       error: `Failed to deliver email: ${error.message}`
     });
@@ -84,31 +176,46 @@ router.post('/send-otp', async (req, res) => {
 /**
  * POST /api/auth/verify-otp
  * Body: { email, otp }
+ * Protected by otpVerifyLimiter (max 10 attempts per 15 min per IP)
  */
-router.post('/verify-otp', (req, res) => {
+router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
   const { email, otp } = req.body;
   if (!email || !otp) {
     return res.status(400).json({ error: 'Email and OTP are required' });
   }
 
   const normalizedEmail = email.toLowerCase().trim();
-  const record = otpStore.get(normalizedEmail);
+  const record = await getOtpRecord(normalizedEmail);
 
   if (!record) {
-    return res.status(400).json({ error: 'No verification code requested for this email. Please click Send OTP.' });
+    return res.status(400).json({ error: 'No active verification code found for this email. Please click Send OTP.' });
   }
 
+  // Check TTL expiry
   if (Date.now() > record.expiresAt) {
-    otpStore.delete(normalizedEmail);
+    await deleteOtp(normalizedEmail);
     return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
   }
 
-  if (record.otp !== otp.toString().trim()) {
-    return res.status(400).json({ error: 'Invalid verification code. Please check and try again.' });
+  // Brute-force lockout: Maximum 5 incorrect attempts allowed
+  if (record.attempts >= 5) {
+    await deleteOtp(normalizedEmail);
+    return res.status(429).json({
+      error: 'Too many incorrect attempts. This verification code has been invalidated for security. Please request a new OTP.'
+    });
   }
 
-  // Verified successfully - remove from store
-  otpStore.delete(normalizedEmail);
+  // Compare OTP
+  if (record.otp !== otp.toString().trim()) {
+    const attempts = await incrementAttempts(normalizedEmail, record.attempts);
+    const remaining = Math.max(0, 5 - attempts);
+    return res.status(400).json({
+      error: `Invalid verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
+    });
+  }
+
+  // Verification successful: Delete OTP document to prevent replay attacks
+  await deleteOtp(normalizedEmail);
   return res.json({ success: true, message: 'Email verified successfully!' });
 });
 

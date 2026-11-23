@@ -14,6 +14,11 @@ service cloud.firestore {
       );
     }
 
+    // OTPS collection (Strict Backend-Only: Deny all direct client access)
+    match /otps/{otpId} {
+      allow read, write: if false;
+    }
+
     // USERS collection
     match /users/{userId} {
       allow read: if request.auth != null;

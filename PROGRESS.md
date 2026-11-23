@@ -108,6 +108,22 @@ This document serves as the **single source of truth** for all implemented miles
 - **Caching Tiers Documentation**: Detailed active browser Vite asset caching, session storage, backend in-memory OTP map cache, Firestore SDK live memory caching, and extensible IndexedDB offline persistence.
 - **Documentation Upgrade**: Integrated complete technical sections, Mermaid flowcharts, and comparison matrices directly into `README.md`.
 
+### 🔒 Sprint 11: Security Hardening & 4 Core Weak Points Eradication
+- **Weak Point 1 Solved (Distributed Persistent OTP Storage)**:
+  - Migrated OTP generation from volatile RAM-only Map to **Cloud Firestore collection (`otps/{email}`)** with memory fallback.
+  - Added strict brute-force attempt counter locking out requests after 5 incorrect tries.
+  - Implemented automatic post-verification document deletion to eliminate replay attacks.
+- **Weak Point 2 Solved (Resilient Email Error Handling & Quota Monitoring)**:
+  - Added detection for Gmail SMTP daily sending limits (`550 5.4.5 quota exceeded`).
+  - Gracefully alerts admins while preserving database status updates so workflows never crash.
+- **Weak Point 3 Solved (Multi-Tier Rate Limiting)**:
+  - Installed and configured `express-rate-limit`.
+  - Mounted `otpSendLimiter` (max 5 OTP dispatches per 15 min per IP) preventing email bombing and quota drainage.
+  - Mounted `otpVerifyLimiter` (max 10 verification attempts per 15 min per IP) and `generalLimiter` (100 req / 15 min per IP).
+- **Weak Point 4 Solved (Strict Dynamic CORS Whitelist)**:
+  - Replaced insecure wildcard `origin: '*'` with an explicit domain whitelist (`localhost:5173`, `127.0.0.1:5173`, `alumniconnexie.web.app`, `firebaseapp.com`, `CLIENT_URL`).
+  - Added strict `firestore.rules` denying direct client read/write to `/otps/{otpId}` (`allow read, write: if false;`).
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix

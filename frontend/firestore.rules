@@ -3,6 +3,13 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // ──────────────────────────────────────────────
+    // OTPS collection (Strict Backend-Only: Deny all direct client access)
+    // ──────────────────────────────────────────────
+    match /otps/{otpId} {
+      allow read, write: if false;
+    }
+
+    // ──────────────────────────────────────────────
     // USERS collection
     // ──────────────────────────────────────────────
     match /users/{userId} {
