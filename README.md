@@ -271,6 +271,7 @@ AlumniConneXIE implements a **multi-channel, synchronized communication architec
 | **Email Relay** | `Nodemailer 6.10.0` | High-reliability Gmail SMTP transactional email engine |
 | **Environment** | `dotenv 16.4.7` | Secure environment variable configuration |
 | **CORS** | `cors 2.8.5` | Cross-Origin Resource Sharing security between frontend and backend |
+| **Rate Limiter** | `express-rate-limit 7.5.0` | IP-based request throttling against brute-force and DDoS |
 
 ---
 
@@ -319,8 +320,8 @@ A comprehensive security audit and threat-modeling evaluation based on the **OWA
 | **Cross-Site Scripting (XSS)** | **High** | 🛡️ **Protected** | **React Virtual DOM Auto-Escaping:** React escapes all string values before rendering JSX. Dangerous HTML rendering is blocked, and backend uses `helmet()` to enforce `X-XSS-Protection` headers. |
 | **Cross-Site Request Forgery (CSRF)** | **Medium** | 🛡️ **Protected** | **Stateless Bearer JWT Tokens:** The platform does not rely on ambient browser session cookies. Every authenticated request transmits an explicit `Authorization: Bearer <ID_TOKEN>`. |
 | **Broken Object-Level Auth (BOLA / IDOR)** | **Critical** | 🛡️ **Protected by Rules** | Enforced at the database engine level via `firestore.rules`: Students cannot delete other accounts (`request.auth.uid == userId`), and privileged mutations require `isAdmin()`. |
-| **Brute-Force & Credential Stuffing** | **Medium** | 🛡️ **Rate Throttled** | **Firebase Auth Shield:** Automatically throttles repeated password failures with `auth/too-many-requests`. OTPs enforce a 10-minute time-to-live (TTL). |
-| **Denial of Service (DoS / API Flood)** | **Medium** | ⚠️ **Managed** | Node.js Express backend leverages non-blocking asynchronous event handling. Rate-limiting middleware is recommended on `/api/auth/send-otp` for production deployment. |
+| **Brute-Force & Credential Stuffing** | **Medium** | 🛡️ **Protected** | **Dual Throttling:** Firebase Auth automatically throttles repeated password failures (`auth/too-many-requests`). OTP verification enforces an automated 5-incorrect-attempt lockout and IP throttling (`otpVerifyLimiter`). |
+| **Denial of Service (DoS / API Flood)** | **Medium** | 🛡️ **Protected** | **Active Multi-Tier Rate Limiting:** Enforced via `express-rate-limit` (100 req/15 min global; strictly 5 OTP requests/15 min per IP to prevent Gmail SMTP relay exhaustion). |
 | **Man-in-the-Middle (MitM)** | **High** | 🛡️ **Protected** | Complete transport encryption via **TLS 1.3 / HTTPS** prevents packet sniffing and credential interception on open/public Wi-Fi networks. |
 
 ---
@@ -400,18 +401,33 @@ flowchart TD
 |:---|:---:|:---|
 | **Vite Production Asset Caching** | ✅ **Active** | Static JavaScript and CSS bundles are generated with immutable content hashes (e.g., `index-Bxv2.js`), allowing browsers to cache assets permanently between releases. |
 | **Session & Auth Cache** | ✅ **Active** | Auth credentials and theme modes (`light`/`dark`) persist in `localStorage`, eliminating flicker on page navigation or refresh. |
-| **In-Memory RAM Store** | ✅ **Active** | The Node.js auth route (`/api/auth/send-otp`) maintains an in-memory `Map()` store with a 10-minute Time-To-Live (TTL), reducing database writes for temporary verification codes. |
+| **Distributed OTP Cache** | ✅ **Active** | Cloud Firestore collection (`otps/{email}`) stores verification states with a 10-minute TTL, attempt counters, and in-memory dual-tier fallback, preserving state across server restarts. |
 | **Firestore Real-Time Memory Cache** | ✅ **Active** | The Firebase Client SDK caches queried snapshots in memory; subsequent queries and `onSnapshot` subscriptions only stream delta changes across the wire. |
 | **IndexedDB Offline Persistence** | ⚙️ **Extensible** | Configurable via `persistentLocalCache({ tabManager: persistentMultipleTabManager() })` in `frontend/src/firebase.js` to allow offline access to jobs, events, and mentor directories. |
 | **Distributed Cache (Redis / Memcached)** | ⏸️ **Future Scale** | Not required for current single-college throughput, but ready for horizontal expansion when scaling to state-wide university networks. |
 
 ---
 
-### 🛡️ Production Security Hardening Recommendations
+### 🛡️ Active Enterprise Security Hardening & Defenses
 
-When deploying to a public domain, the following two operational steps are recommended:
-1. **Rate Limiting Middleware**: Implement `express-rate-limit` on `/api/auth/send-otp` (e.g., maximum 5 requests per 15 minutes per IP) to mitigate SMTP relay exhaustion.
-2. **Strict Origin CORS**: Restrict `origin: '*'` in `backend/src/server.js` to the exact production domain (e.g., `https://alumniconnexie.com`).
+All four core operational vulnerabilities have been formally resolved in the production codebase:
+
+1. **Multi-Tier Rate Limiting (`backend/src/middlewares/rateLimiter.js`)**:
+   - `otpSendLimiter`: Strictly limits OTP requests to **5 dispatches per 15 minutes per IP**, neutralizing email-bombing and safeguarding SMTP quotas.
+   - `otpVerifyLimiter`: Restricts verification attempts to **10 per 15 minutes per IP**, preventing automated 6-digit PIN brute-force scans.
+   - `generalLimiter`: Caps standard API calls to **100 requests per 15 minutes per IP**.
+
+2. **Strict Dynamic CORS Whitelist (`backend/src/server.js`)**:
+   - Eliminated the wildcard `origin: '*'` policy. Replaced with an explicit domain whitelist (`http://localhost:5173`, `http://127.0.0.1:5173`, `https://alumniconnexie.web.app`, `process.env.CLIENT_URL`). Non-whitelisted origins are rejected with a CORS violation error.
+
+3. **Persistent Cloud Firestore OTP Storage (`backend/src/routes/auth.js`)**:
+   - Replaced fragile RAM-only storage with distributed Firestore documents (`otps/{email}`) featuring a 10-minute Time-To-Live (TTL).
+   - Enforces a **maximum 5 failed attempts lockout policy** that invalidates compromised OTPs immediately.
+   - Secured by `firestore.rules` (`match /otps/{otpId} { allow read, write: if false; }`), preventing direct client-side inspection or tampering.
+
+4. **Transactional SMTP Quota Monitoring (`backend/src/routes/auth.js` & `admin.js`)**:
+   - Integrated targeted trap handlers for Gmail SMTP daily capacity limits (`550 5.4.5 Daily user-sending quota exceeded`).
+   - Ensures administrative approvals and user data persistence complete successfully even if the external email relay experiences temporary quota suspension.
 
 ---
 
