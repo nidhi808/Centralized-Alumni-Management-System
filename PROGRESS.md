@@ -124,6 +124,12 @@ This document serves as the **single source of truth** for all implemented miles
   - Replaced insecure wildcard `origin: '*'` with an explicit domain whitelist (`localhost:5173`, `127.0.0.1:5173`, `alumniconnexie.web.app`, `firebaseapp.com`, `CLIENT_URL`).
   - Added strict `firestore.rules` denying direct client read/write to `/otps/{otpId}` (`allow read, write: if false;`).
 
+### 🔒 Sprint 12: DigiLocker-Grade 30-Minute Account Lockout & Recovery
+- **Consecutive Attempt Ceiling**: Implemented a 5-failed-attempt threshold in `RoleLogin.jsx` tracking incorrect credentials per email.
+- **30-Minute Security Suspension**: 5th failure activates an immediate 30-minute lockout with persistent localStorage state preserving the suspension across browser reloads.
+- **Live Countdown Display**: Rendered a high-visibility red security banner with live `MM:SS` countdown timer and disabled login inputs/buttons.
+- **Self-Service Recovery Bridge**: Added a Forgot Password modal calling `sendPasswordResetEmail` allowing verified account holders to restore access immediately via their institutional email.
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix

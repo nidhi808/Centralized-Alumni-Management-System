@@ -320,7 +320,7 @@ A comprehensive security audit and threat-modeling evaluation based on the **OWA
 | **Cross-Site Scripting (XSS)** | **High** | 🛡️ **Protected** | **React Virtual DOM Auto-Escaping:** React escapes all string values before rendering JSX. Dangerous HTML rendering is blocked, and backend uses `helmet()` to enforce `X-XSS-Protection` headers. |
 | **Cross-Site Request Forgery (CSRF)** | **Medium** | 🛡️ **Protected** | **Stateless Bearer JWT Tokens:** The platform does not rely on ambient browser session cookies. Every authenticated request transmits an explicit `Authorization: Bearer <ID_TOKEN>`. |
 | **Broken Object-Level Auth (BOLA / IDOR)** | **Critical** | 🛡️ **Protected by Rules** | Enforced at the database engine level via `firestore.rules`: Students cannot delete other accounts (`request.auth.uid == userId`), and privileged mutations require `isAdmin()`. |
-| **Brute-Force & Credential Stuffing** | **Medium** | 🛡️ **Protected** | **Dual Throttling:** Firebase Auth automatically throttles repeated password failures (`auth/too-many-requests`). OTP verification enforces an automated 5-incorrect-attempt lockout and IP throttling (`otpVerifyLimiter`). |
+| **Brute-Force & Credential Stuffing** | **Medium** | 🛡️ **Protected** | **DigiLocker-Grade Defense:** 5 consecutive incorrect passwords trigger an automatic 30-minute account lockout with real-time countdown timer (`RoleLogin.jsx`); backend OTP verifies max 5 attempts before invalidation; Firebase Auth enforces IP throttling (`auth/too-many-requests`). |
 | **Denial of Service (DoS / API Flood)** | **Medium** | 🛡️ **Protected** | **Active Multi-Tier Rate Limiting:** Enforced via `express-rate-limit` (100 req/15 min global; strictly 5 OTP requests/15 min per IP to prevent Gmail SMTP relay exhaustion). |
 | **Man-in-the-Middle (MitM)** | **High** | 🛡️ **Protected** | Complete transport encryption via **TLS 1.3 / HTTPS** prevents packet sniffing and credential interception on open/public Wi-Fi networks. |
 
@@ -428,6 +428,12 @@ All four core operational vulnerabilities have been formally resolved in the pro
 4. **Transactional SMTP Quota Monitoring (`backend/src/routes/auth.js` & `admin.js`)**:
    - Integrated targeted trap handlers for Gmail SMTP daily capacity limits (`550 5.4.5 Daily user-sending quota exceeded`).
    - Ensures administrative approvals and user data persistence complete successfully even if the external email relay experiences temporary quota suspension.
+
+5. **DigiLocker-Grade 30-Minute Account Lockout Policy (`frontend/src/pages/RoleLogin.jsx`)**:
+   - Enforces a strict **5-attempt incorrect password ceiling**.
+   - Upon the 5th failed attempt, the account triggers an immediate **30-minute security suspension** displaying a prominent red alert banner with a **live real-time countdown timer (`MM:SS`)**.
+   - Input fields, social logins, and submit buttons are disabled throughout the lockout window, persisting across page refreshes and browser sessions.
+   - Includes a self-service **Instant Password Recovery Bridge** (`sendPasswordResetEmail`) allowing verified account holders to restore access immediately via their authenticated email inbox without waiting 30 minutes.
 
 ---
 
