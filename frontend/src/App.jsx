@@ -19,6 +19,7 @@ const StudentChat = lazy(() => import('./pages/student/StudentChat'));
 const StudentHelpdesk = lazy(() => import('./pages/student/StudentHelpdesk'));
 const StudentProfile = lazy(() => import('./pages/student/StudentProfile'));
 const StudentAlumniNetwork = lazy(() => import('./pages/student/StudentAlumniNetwork'));
+const StudentSettings = lazy(() => import('./pages/student/StudentSettings'));
 
 // Alumni
 const AlumniHome = lazy(() => import('./pages/alumni/AlumniDashboard'));
@@ -30,6 +31,7 @@ const AlumniProfile = lazy(() => import('./pages/alumni/AlumniProfile'));
 const AlumniEvents = lazy(() => import('./pages/alumni/AlumniEvents'));
 const AlumniNetwork = lazy(() => import('./pages/alumni/AlumniDirectory'));
 const AlumniJobs = lazy(() => import('./pages/alumni/AlumniJobs'));
+const AlumniSettings = lazy(() => import('./pages/alumni/AlumniSettings'));
 
 // Faculty Dashboard Pages
 const FacultyDashboard = lazy(() => import('./pages/faculty/FacultyDashboard'));
@@ -115,6 +117,9 @@ export default function App() {
                 <Route path="/student/profile" element={
                   <ProtectedRoute allowedRoles={['student']}><StudentProfile /></ProtectedRoute>
                 } />
+                <Route path="/student/settings" element={
+                  <ProtectedRoute allowedRoles={['student']}><StudentSettings /></ProtectedRoute>
+                } />
 
                 {/* Faculty redirects + routes */}
                 <Route path="/faculty-dashboard" element={<Navigate to="/faculty/dashboard" replace />} />
@@ -157,6 +162,9 @@ export default function App() {
                 } />
                 <Route path="/alumni/jobs" element={
                   <ProtectedRoute allowedRoles={['alumni']}><AlumniJobs /></ProtectedRoute>
+                } />
+                <Route path="/alumni/settings" element={
+                  <ProtectedRoute allowedRoles={['alumni']}><AlumniSettings /></ProtectedRoute>
                 } />
 
                 {/* Admin redirect + routes */}

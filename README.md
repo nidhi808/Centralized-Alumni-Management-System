@@ -225,6 +225,7 @@ AlumniConneXIE implements a **multi-channel, synchronized communication architec
 - **Executive Analytics**: Real-time aggregation of registered users by engineering department (Computer, IT, Electronics, Mechanical).
 - **Event & Announcement Management**: Schedule campus reunions, webinars, and hackathons.
 - **Donation Audit**: Real-time accounting of university contributions and alumni donors.
+- **Real-Time Institutional Settings (`/admin/settings`)**: Superadmin profile curation, global campus maintenance mode, and emergency broadcast toggles.
 
 ### 🎓 Alumni Panel
 - **Interactive Alumni Geolocation Map**: Real-time visual tracking of alumni global distribution with city clusters.
@@ -232,17 +233,20 @@ AlumniConneXIE implements a **multi-channel, synchronized communication architec
 - **Job & Internship Posting**: Post openings directly from their companies (Google, Stripe, etc.) to help current students.
 - **80G University Donation Gateway**: Donate towards college labs, scholarships, and infrastructure with auto-generated tax exemption certificates.
 - **Bento Profile Page**: Display current designation, company, passout batch, roll number, technical skills, and honors without visual overlaps.
+- **Real-Time Settings Hub (`/alumni/settings`)**: Live mentorship/referral availability toggles, contact masking, authentic password change with re-authentication, and GDPR data JSON export.
 
 ### 🎒 Student Panel
 - **Mentorship Discovery Hub**: Filter verified alumni mentors by technical domains (AI/ML, Web Dev, Cloud, System Design).
 - **Verified Job Board**: Apply for jobs and internships posted directly by college alumni.
 - **Direct Real-Time Chat**: Message approved mentors for resume reviews and interview preparation.
 - **Institutional Identity Credentials**: Display official college PRN, academic year, and verified student status.
+- **Real-Time Career Settings (`/student/settings`)**: Target career track selection (Full-Stack, AI/ML, Cloud), directory privacy masking, password updates, and data archive export.
 
 ### 👩‍🏫 Faculty Panel
 - **Departmental Directory**: Coordinate with alumni from specific engineering branches for guest sessions and curriculum feedback.
 - **Research Collaboration**: Publish research papers, textbook publications, and invite alumni as industry co-investigators.
 - **Student Mentorship Tracking**: Monitor student-alumni interactions to guide career development.
+- **Real-Time Academic Settings (`/faculty/settings`)**: Toggle student BE Project guidance availability, manage research domains, configure email alerts, and manage institutional credentials.
 
 ---
 

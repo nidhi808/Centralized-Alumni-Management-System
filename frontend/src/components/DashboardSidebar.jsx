@@ -1,5 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { FaHome, FaUser, FaBriefcase, FaCalendarAlt, FaHandsHelping, FaSignOutAlt, FaGraduationCap, FaHeart, FaUsers, FaComments } from 'react-icons/fa';
+import { FaHome, FaUser, FaBriefcase, FaCalendarAlt, FaHandsHelping, FaSignOutAlt, FaGraduationCap, FaHeart, FaUsers, FaComments, FaCog } from 'react-icons/fa';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from './ThemeToggle';
 
@@ -25,6 +25,7 @@ export default function DashboardSidebar({ role }) {
         { path: '/alumni/events', name: 'Events & Reunions', icon: FaCalendarAlt },
         { path: '/alumni/donate', name: 'Giving Back', icon: FaHeart },
         { path: '/alumni/profile', name: 'My Profile', icon: FaUser },
+        { path: '/alumni/settings', name: 'Settings', icon: FaCog },
     ];
 
     const studentNavItems = [
@@ -34,6 +35,7 @@ export default function DashboardSidebar({ role }) {
         { path: '/student/chat', name: 'Mentorship Chat', icon: FaHandsHelping },
         { path: '/student/helpdesk', name: 'Helpdesk & Feedback', icon: FaBriefcase },
         { path: '/student/profile', name: 'My Profile', icon: FaUser },
+        { path: '/student/settings', name: 'Settings', icon: FaCog },
     ];
 
     const defaultNavItems = [

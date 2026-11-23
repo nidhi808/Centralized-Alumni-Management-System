@@ -130,6 +130,25 @@ This document serves as the **single source of truth** for all implemented miles
 - **Live Countdown Display**: Rendered a high-visibility red security banner with live `MM:SS` countdown timer and disabled login inputs/buttons.
 - **Self-Service Recovery Bridge**: Added a Forgot Password modal calling `sendPasswordResetEmail` allowing verified account holders to restore access immediately via their institutional email.
 
+### ⚙️ Sprint 13: Universal Real-Time Institutional Settings & Security Suite
+- **Universal Institutional Settings Engine (`InstitutionalSettings.jsx`)**:
+  - Implemented 6 reactive tabs: Personal & Academic Identity, Role-Specific Controls, Security & Credentials, Directory & Privacy, Notification Preferences, and Account Lifecycle & Data Export.
+  - Zero dummy data: Live bi-directional synchronization with Firestore `users/{uid}` via `onSnapshot` listeners and debounced updates.
+- **Role-Specific Academic Features**:
+  - **Alumni**: Mentorship availability toggle (`availableForMentoring`), company referral readiness badge (`openForReferrals`), current employer, designation.
+  - **Student**: Target career tracks (Full-Stack, AI/ML, Cloud/DevOps, Cybersecurity, Higher Studies), graduation year, PRN/Roll verification.
+  - **Faculty**: Departmental project guidance availability toggle (`willingToGuideProjects`), research specialization tags.
+  - **Admin**: System-wide campus maintenance mode toggle, emergency broadcast banner toggle.
+- **Authentic Password Re-Authentication & Update**:
+  - Direct integration with Firebase `EmailAuthProvider.credential`, `reauthenticateWithCredential`, and `updatePassword`.
+  - Catches `auth/requires-recent-login` and prompts re-auth safely; includes transport encryption status indicator (TLS 1.3).
+- **Directory Privacy & Contact Masking**:
+  - Toggles for public directory visibility, phone number masking from peers, and PRN display.
+- **GDPR & Institutional Data Portability**:
+  - 1-click institutional profile archive export to structured JSON.
+- **Router & Navigation Integration**:
+  - Added `/student/settings` and `/alumni/settings` to `App.jsx` and added active `Settings` links (`FaCog`) to student and alumni sidebars in `DashboardSidebar.jsx`.
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix
