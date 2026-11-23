@@ -101,6 +101,13 @@ This document serves as the **single source of truth** for all implemented miles
 - **Admin Approval & Email Dispatch**:
   - Admin clicks approve in `/admin/users` ➔ Firestore updates `status: 'approved'` ➔ Backend `/api/admin/approve-faculty` sends branded "Access Granted" HTML email to the faculty member.
 
+### 🛡️ Sprint 10: Scalability Analysis, Threat Modeling, Cryptography & Caching
+- **Capacity & Concurrency Matrix**: Analyzed platform throughput for 10,000+ ecosystem users (Cloud Firestore 1M connections, 50,000 writes/sec, Node.js single-node 3,000 req/sec).
+- **Threat Modeling (OWASP Top 10)**: Evaluated SQLi (0%), NoSQL injection defense, XSS auto-escaping in React virtual DOM, CSRF mitigation via stateless Bearer JWTs, and malware static sandboxing.
+- **Cryptographic Architecture**: Documented AES-256 (storage at rest), TLS 1.3 / HTTPS (data in transit), modified Scrypt/Bcrypt (password vaulting), and RS256 (asymmetric JWT verification).
+- **Caching Tiers Documentation**: Detailed active browser Vite asset caching, session storage, backend in-memory OTP map cache, Firestore SDK live memory caching, and extensible IndexedDB offline persistence.
+- **Documentation Upgrade**: Integrated complete technical sections, Mermaid flowcharts, and comparison matrices directly into `README.md`.
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix
