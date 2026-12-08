@@ -150,15 +150,10 @@ Mounted globally in [`backend/src/server.js`](file:///c:/Users/Nidhi%20Vekhande/
 ---
 
 ### 3.2 Strict Dynamic CORS Origin Whitelist
-Configured in [`backend/src/server.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/server.js) (lines 13–40):
+Configured in [`backend/src/server.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/server.js) (with `app.set('trust proxy', 1)` for accurate reverse-proxy IP handling):
 
-- **What Changed:** Eliminated unsafe wildcard `origin: '*'` and replaced it with a dynamic origin validator against `allowedOrigins`:
-  - `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000`, `http://localhost:5000`
-  - `process.env.CLIENT_URL` (configurable production custom domain)
-  - `https://alumniconnexie.web.app`, `https://alumni-management-system-xie.firebaseapp.com`
-  - `https://alumniconnect-55eb6.web.app`, `https://alumniconnect-55eb6.firebaseapp.com`
-- **How It Works:** When `NODE_ENV === 'production'`, any browser request carrying an unlisted `Origin` header triggers an explicit error: `CORS policy violation: Access denied for origin ${origin}`. Permitted methods are restricted to `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` with `credentials: true` and allowed headers `Content-Type`, `Authorization`.
-- **Important Nuance:** When `process.env.NODE_ENV !== 'production'` (local development) or `!origin` (server-to-server/CLI `curl`/Postman calls), requests pass so local testing is unblocked.
+- **How It Works:** Separates `productionOrigins` (`process.env.CLIENT_URL`, `https://alumniconnexie.web.app`, `https://alumni-management-system-xie.firebaseapp.com`, `https://alumniconnect-55eb6.web.app`, `https://alumniconnect-55eb6.firebaseapp.com`) from local `devOrigins` (`localhost:5173`, `127.0.0.1:5173`, `localhost:4173`, `localhost:3000`, `localhost:5000`).
+- **Strict Enforcement:** Any browser request carrying an `Origin` header outside `allowedOrigins` is rejected with `CORS policy violation: Access denied for origin ${origin}`. Wildcard dev bypasses are eliminated; `!origin` only permits non-browser / server-to-server calls. Permitted methods are restricted to `GET`, `POST`, `PUT`, `DELETE`, `OPTIONS` with `credentials: true`.
 
 ---
 
@@ -175,16 +170,16 @@ Defined in [`backend/src/middlewares/rateLimiter.js`](file:///c:/Users/Nidhi%20V
 |:---|:---|:---:|:---:|:---|
 | **`generalLimiter`** | `/api/*` (`server.js`) | 15 min | **100** | Prevents API scraping, resource exhaustion, and basic volumetric floods |
 | **`otpSendLimiter`** | `POST /api/auth/send-otp` | 15 min | **5** | Stops email-bombing harassment and protects Gmail SMTP daily sending quotas |
-| **`otpVerifyLimiter`** | `POST /api/auth/verify-otp` | 15 min | **10** | Blocks automated brute-force guessing across the $10^6$ 6-digit OTP keyspace |
+| **`otpVerifyLimiter`** | `POST /api/auth/verify-otp`, `/register` | 15 min | **10** | Blocks automated brute-force guessing across the $10^6$ 6-digit OTP keyspace |
+| **`loginAttemptLimiter`** | `POST /api/auth/*login*` | 15 min | **30** | Protects login-lockout telemetry endpoints from brute-force probing |
 
 ---
 
-### 3.4 Bearer Token & Admin Privilege Verification (`requireAuth`, `requireAdmin`)
+### 3.4 Fail-Closed Bearer Token & Admin Privilege Verification (`requireAuth`, `requireAdmin`)
 Implemented in [`backend/src/middlewares/auth.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/middlewares/auth.js):
 
-- **`requireAuth`:** Expects `Authorization: Bearer <token>`, extracts the JWT, calls `await auth.verifyIdToken(token)` using Firebase Admin SDK, and attaches `req.user = decodedToken`.
-- **`requireAdmin`:** Runs `requireAuth`, then reads `db.collection('users').doc(req.user.uid).get()` from Cloud Firestore to verify `userData.role === 'admin'` (returning HTTP `403 Forbidden` if non-admin in production).
-- **Development Bypass Audit Note:** Lines 10–13, 37–41, 57–60, 70, 79, and 89–90 in `backend/src/middlewares/auth.js` contain explicit development fallback branches when `process.env.NODE_ENV !== 'production'` or Firebase Admin is uninitialized (assigning `req.user = { uid: 'dev-admin', role: 'admin' }`). **Production deployments MUST set `NODE_ENV=production` and configure `serviceAccountKey.json` so strict `401`/`403` enforcement activates.**
+- **`requireAuth`:** Expects `Authorization: Bearer <token>`, verifies Google's RS256 signature via `await auth.verifyIdToken(token)`, and fails closed (`401 Unauthorized` / `503 ServiceUnavailable`) on missing, expired, or forged tokens. Local dev bypass only runs if BOTH `NODE_ENV === 'development'` AND explicit opt-in `ALLOW_DEV_AUTH_BYPASS === 'true'` are set.
+- **`requireAdmin`:** Executes `requireAuth`, checks Admin custom claim (`req.user.admin === true`), verified institutional admin email (`email_verified !== false`), or Cloud Firestore `/users/{uid}.role === 'admin'`, failing closed (`403 Forbidden` / `500 InternalServerError`) on mismatch or lookup errors.
 
 ---
 
@@ -213,24 +208,18 @@ flowchart TD
 ```
 
 - **Why Persistent Dual-Tier Storage Matters:** Earlier RAM-only Maps erased active OTPs if the server restarted. Persisting OTPs in Firestore `otps/{email}` preserves state across restarts, while keeping `memoryOtpStore` ensures resilience if Admin SDK is offline locally.
-- **Database Confidentiality:** `firestore.rules` lines 18–20 enforce `match /otps/{otpId} { allow read, write: if false; }`. Clients can **never** query Firestore to read their own or someone else's OTP directly; only Firebase Admin SDK bypasses rules server-side.
+- **CSPRNG Entropy & Signed Registration Proof:** 6-digit codes are generated using Node's OS-backed CSPRNG `crypto.randomInt(100000, 1000000)` (`backend/src/routes/auth.js`), and successful OTP verification issues a 15-minute **HMAC-SHA256 signed `verificationToken`** (`signVerificationToken`) validated at `POST /api/auth/register`.
+- **Database Confidentiality:** `firestore.rules` enforces `allow read, write: if false;` on `/otps/{otpId}`, `/login_lockouts/{lockoutId}`, and `/verification_tokens/{tokenId}`. Clients can never inspect or modify server security state directly.
 - **5-Attempt OTP Invalidation & Anti-Replay:** After 5 incorrect guesses, the OTP document is deleted (`HTTP 429`), forcing a fresh code request. Even on valid verification, `deleteOtp()` immediately destroys the record so the same code can never be replayed.
-- *(Audit Note: `auth.js` line 109 currently computes the 6-digit PIN with `Math.floor(100000 + Math.random() * 900000)`. Upgrading to Node's CSPRNG `crypto.randomInt(100000, 1000000)` is recommended for cryptographic unpredictability.)*
 
 ---
 
-### 4.2 DigiLocker-Style 30-Minute Login Lockout Policy
-Implemented in [`frontend/src/pages/RoleLogin.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/pages/RoleLogin.jsx):
+### 4.2 Server-Synced DigiLocker-Style 30-Minute Login Lockout Policy
+Implemented across [`frontend/src/pages/RoleLogin.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/pages/RoleLogin.jsx) and [`backend/src/routes/auth.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/routes/auth.js):
 
-- **Thresholds (`lines 10–12`):** `MAX_LOGIN_ATTEMPTS = 5`, `LOCKOUT_MINUTES = 30`, `LOCKOUT_DURATION_MS = 1,800,000 ms`.
-- **Per-Email State Keys:** Normalized email keys (`alumni_conn_lockout_${email}` and `alumni_conn_attempts_${email}`) persist timestamps in `localStorage`.
-- **Dual Trigger Mechanism:**
-  1. Tracks `auth/wrong-password`, `auth/invalid-credential`, and `auth/user-not-found` failures locally; on the **5th failure**, sets a 30-minute lockout timestamp.
-  2. Also intercepts Firebase Identity's server-side `auth/too-many-requests` error to immediately engage the 30-minute lockout UI.
-- **UI Enforcement & Live Countdown (`lines 104–134`, `317–350`):**
-  - Displays a prominent red alert banner with a live `MM:SS` countdown updating every `1000 ms`.
-  - Disables login inputs and submission buttons during the suspension window; state survives page refreshes.
-  - **Limitation / Scope Note:** Client `localStorage` enforcement protects standard UI users and persists across reloads on that browser, while **Firebase Authentication's server-side IP/account throttling (`auth/too-many-requests`)** provides the actual backend enforcement against automated API/cURL attacks or users clearing browser storage.
+- **Thresholds:** `MAX_LOGIN_ATTEMPTS = 5`, `LOCKOUT_MINUTES = 30`, `LOCKOUT_DURATION_MS = 1,800,000 ms`.
+- **Authoritative Server Persistence + UI Mirror:** Failed attempts call `POST /api/auth/record-login-failure`, persisting per-email lockout state inside backend-only `/login_lockouts/{email}` (and verified via `POST /api/auth/login-status` before login). Browser `localStorage` mirrors the countdown for immediate UI responsiveness. Clearing browser storage or switching to Incognito cannot clear a server-recorded 30-minute suspension.
+- **UI Enforcement & Recovery:** Disables login inputs and submission buttons during the active `MM:SS` countdown banner and integrates Firebase's `auth/too-many-requests` handler plus verified `sendPasswordResetEmail` (`clear-login-failures`) recovery.
 
 ---
 
@@ -253,20 +242,25 @@ Implemented in [`RoleLogin.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desk
 
 Helper functions in [`firestore.rules`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/firestore.rules):
 - `getUserRole()`: Reads `get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role`.
-- `isAdmin()`: True if `request.auth != null` AND either `request.auth.token.email` matches designated admin emails (`alumniconnect28@gmail.com`, `202404055.yashashreebss@student.xavier.ac.in`) OR `getUserRole() == 'admin'`.
+- `isAdmin()`: True if `request.auth != null` AND `request.auth.token.admin == true`, verified institutional admin email (`alumniconnect28@gmail.com`, `202404055.yashashreebss@student.xavier.ac.in`), OR `getUserRole() == 'admin'`.
+- `isChatParticipant(chatId)`: Verifies `request.auth.uid` matches either UID segment in sorted `chatId` (`[uidA, uidB].sort().join('_')`).
 
 | Collection Path | `read` Rule | `create` Rule | `update` / `delete` Rule |
 |:---|:---|:---|:---|
-| `/otps/{otpId}` | **`false` (Denied)** | **`false` (Denied)** | **`false` (Denied)** |
-| `/users/{userId}` | `request.auth != null` | `auth.uid == userId` | Update: `auth.uid == userId \|\| isAdmin()`<br>Delete: `isAdmin()` |
-| `/events/{eventId}` | `request.auth != null` | `auth != null && getUserRole() != 'student'` | `getUserRole() != 'student' && resource.data.authorId == auth.uid` |
-| `/events/{id}/attendees/{attId}` | `request.auth != null` | `request.auth != null` | `request.auth != null` |
-| `/announcements/{id}` | **`true` (Public Ticker)** | `auth != null && getUserRole() != 'student'` | `getUserRole() != 'student' && resource.data.authorId == auth.uid` |
-| `/jobs/{jobId}` | `request.auth != null` | `auth != null && getUserRole() != 'student'` | `auth != null && getUserRole() != 'student'` |
-| `/connections/{id}` | `request.auth != null` | `request.auth != null` | Update: `request.auth != null`<br>Delete: `isAdmin()` |
-| `/admin_messages/{id}` | `isAdmin()` | `isAdmin()` | `isAdmin()` |
-| `/success_stories/{id}` | `request.auth != null` | `request.auth != null` | `resource.data.userId == request.auth.uid` |
-| `/chats`, `/donations`, `/event_rsvps`, `/job_applications`, `/feedbacks`, `/bug_reports`, `/success_feed` | `request.auth != null` | `request.auth != null` | `request.auth != null` (Note: Recommended for tighter owner-scoping in Section 8) |
+| `/otps`, `/login_lockouts`, `/verification_tokens` | **`false` (Denied)** | **`false` (Denied)** | **`false` (Denied)** |
+| `/users/{userId}` | `request.auth != null` | `auth.uid == userId` & non-admin pending role | `isAdmin()` or self-update excluding `role`/`status`/`verified`/`approvedAt`/`maintenanceMode`/`systemBanner` |
+| `/users/{userId}/private/{doc}` | Owner (`auth.uid == userId`) or `isAdmin()` | Owner or `isAdmin()` | Owner or `isAdmin()` |
+| `/events/{eventId}` | `request.auth != null` | `getUserRole() != 'student'` | Author/Admin, or `attendees` counter increment only |
+| `/events/{id}/attendees/{attId}` | `request.auth != null` | `auth.uid == attId \|\| isAdmin()` | `auth.uid == attId \|\| isAdmin()` |
+| `/announcements/{id}` | **`true` (Public Ticker)** | `getUserRole() != 'student'` | `isAdmin() \|\| (non-student && authorId == auth.uid)` |
+| `/jobs/{jobId}` | `request.auth != null` | Non-student owner with `pending_admin_approval` (or Admin) | Owner edit (status fields locked) / Delete: Owner or `isAdmin()` |
+| `/connections/{id}` | Participant (`fromId`/`toId`) or `isAdmin()` | `fromId == auth.uid` | Participant (`fromId`/`toId`) or `isAdmin()` |
+| `/chats/{chatId}` & `/messages` | `isChatParticipant(chatId) \|\| isAdmin()` | `isChatParticipant(chatId)` & `senderId == auth.uid` | Chat room participant write; Admin delete/update messages |
+| `/admin_messages/{id}` | `isAdmin()` | `senderId == auth.uid` | `isAdmin()` |
+| `/donations/{id}` | `donorId == auth.uid \|\| isAdmin()` | `donorId == auth.uid && amount > 0` | `isAdmin()` |
+| `/job_applications`, `/feedbacks`, `/bug_reports`, `/notifications` | Owner / Recipient / Poster or `isAdmin()` | Owner (Notifications: `isAdmin()`) | Owner (`job_applications` / `notifications`) or `isAdmin()` |
+| `/success_stories/{id}` | `request.auth != null` | `userId == auth.uid` | `userId == auth.uid \|\| isAdmin()` |
+| `/success_feed`, `/site_config`, `/gallery` | Auth (`success_feed`) / Public (`site_config`, `gallery`) | `isAdmin()` | `isAdmin()` |
 
 ### 5.2 Frontend Route & Verification Waiting-Room Isolation
 - Enforced by [`ProtectedRoute.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/components/ProtectedRoute.jsx) wrapping every non-public route in `App.jsx`:
@@ -302,20 +296,16 @@ Implemented in [`InstitutionalSettings.jsx`](file:///c:/Users/Nidhi%20Vekhande/O
 
 ---
 
-## 8. Transparent Security Audit & Production Hardening Checklist
+## 8. Post-Sprint 14 Security Status & Production Deployment Checklist
 
-An honest security specification identifies not only existing controls, but also exact gaps between **local development** and **strict production hardening**:
+All code-level and database-rule hardening items (`VULN-01` – `VULN-09` in [VULNERABILITY_ASSESSMENT.md](VULNERABILITY_ASSESSMENT.md)) have been implemented and verified. Before cutting traffic to live public hosting:
 
-1. **Enforce `NODE_ENV=production` & Service Account Key:**
-   - Currently, `backend/src/middlewares/auth.js` falls back to `{ uid: 'dev-admin', role: 'admin' }` and `backend/src/server.js` allows any CORS origin when `NODE_ENV !== 'production'`. Deployments must set `NODE_ENV=production` and mount `FIREBASE_SERVICE_ACCOUNT_PATH` cleanly.
-2. **Tighten Owner-Scoped Firestore Rules on Broad Collections:**
-   - In `firestore.rules`:
-     - `users/{userId}` currently allows self-updates (`request.auth.uid == userId`) without preventing a user from modifying their own `role` or `status` field directly via browser DevTools! Hardening should disallow self-modification of `role` and `status` (`!request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'status'])`) unless `isAdmin()` is true.
-     - `chats`, `donations`, `success_feed`, `event_rsvps`, `job_applications`, `feedbacks`, `bug_reports`, and `jobs` (update/delete) currently allow any `request.auth != null` user (or any non-student for jobs) to read/write. These should be scoped strictly to participants (`senderId`/`participantIds`), `donorId`, document owners (`authorId`/`userId`), or `isAdmin()`.
-     - Note that `/users/{userId}` has `allow read: if request.auth != null`, which means privacy flags like `hidePhoneNumber` are enforced at the UI level today rather than split into a restricted private subcollection (`users/{uid}/private/contact`).
-3. **Upgrade OTP PRNG to `crypto.randomInt`:**
-   - Replace `Math.floor(100000 + Math.random() * 900000)` in `backend/src/routes/auth.js` with Node's built-in CSPRNG `import { randomInt } from 'node:crypto'` (`randomInt(100000, 1000000).toString()`).
-4. **Move Hardcoded Fallback Strings Out of Source Code:**
-   - Ensure hardcoded localhost links (`http://localhost:5173/login`) inside Nodemailer approval templates (`backend/src/routes/admin.js`) read from `process.env.CLIENT_URL` in production, and require `ADMIN_EMAIL` / `ADMIN_EMAIL_PASS` strictly via `.env` (already excluded via `.gitignore`).
-5. **Firebase App Check & Transactional Mail Provider:**
-   - Enable **Firebase App Check** (reCAPTCHA v3) to bind Firestore SDK traffic exclusively to legitimate web builds, and migrate from Gmail SMTP (500–2,000 emails/day cap) to **Resend** or **SendGrid** for large alumni cohorts.
+1. **Configure Production Backend Environment Variables:**
+   - Set `NODE_ENV=production` and `ALLOW_DEV_AUTH_BYPASS=false`.
+   - Provide Firebase Admin credentials via `FIREBASE_SERVICE_ACCOUNT_JSON` (or mounted `serviceAccountKey.json`), and configure a high-entropy `TOKEN_SIGNING_SECRET`.
+   - Set `CLIENT_URL` to your exact Firebase Hosting domain (`https://alumniconnect-55eb6.web.app`).
+2. **Configure Production Frontend Build Environment:**
+   - Set `VITE_API_URL` inside `frontend/.env.production` to point to the hosted Express backend origin before running `npm --prefix frontend run build` and `firebase deploy --only hosting`.
+3. **Recommended Ongoing Operational Hardening:**
+   - Enable **Firebase App Check** (reCAPTCHA v3) in Firebase Console to attest legitimate client traffic.
+   - Run `npm audit` periodically in both `frontend/` and `backend/`, and migrate from Gmail SMTP (500–2,000 daily email limit) to Resend or SendGrid as alumni cohorts grow.

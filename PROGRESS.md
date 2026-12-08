@@ -24,8 +24,9 @@ This document serves as the **single source of truth** for all implemented miles
 | **Backend API** | `OPERATIONAL` | Express + Nodemailer SMTP relay on port 5000 |
 | **Firestore Security Rules**| `DEPLOYED (100%)` | Admin privileges & RBAC active via `firebase_deploy` |
 | **Email Notification Engine** | `ACTIVE` | Branded HTML emails via Gmail App Password SMTP |
-| **Real Data Integrity** | `IN PROGRESS (75%)` | Dashboards & Profiles clean; Directory & Charts in progress |
-| **Overall Project Health** | `STABLE` | Working tree clean, synced with GitHub `main` |
+| **Real Data Integrity** | `HIGH (95%)` | Dashboards, Profiles & AlumniDirectory migrated to live Firestore |
+| **Security Posture** | `HARDENED (9/9 FIXED)` | Fail-closed Auth, strict CORS, participant rules, server lockouts |
+| **Hosting Readiness** | `READY` | `vite build` & backend security checks verified; rules deployed live |
 
 ---
 
@@ -176,9 +177,9 @@ This document serves as the **single source of truth** for all implemented miles
 | **BUG-05** | Auto-calculated experience showing `4+ yrs` for new alumni | Low | `AlumniProfile.jsx` | **RESOLVED** | Removed automatic `currentYear - batch` formula; field only shows if explicitly provided. |
 | **BUG-06** | Dummy skills & hackathon awards appearing on profiles | Low | Student & Faculty profiles | **RESOLVED** | Replaced hardcoded fallback arrays with live Firestore array reads & clean empty states. |
 | **BUG-07** | Public Developer Bypass button in Waiting Rooms | Critical | Waiting Room pages | **RESOLVED** | Completely deleted bypass buttons and handler functions from production code. |
-| **BUG-08** | Alumni Directory rendering hardcoded mock profiles | High | `AlumniDirectory.jsx` | *PENDING* | Scheduled for live Firestore `users` query migration. |
+| **BUG-08** | Alumni Directory rendering hardcoded mock profiles | High | `AlumniDirectory.jsx` | **RESOLVED** | Migrated to live Firestore `subscribeToAllAlumni` & `sendConnectionRequest`. |
 | **BUG-09** | Admin & Faculty Charts showing hardcoded mock stats | Medium | `AdminDashboardCharts.jsx` | *PENDING* | Scheduled for dynamic Firestore aggregation wiring. |
-| **BUG-10** | Admin user deletion leaves orphaned account in Firebase Auth | High | `AdminUsers.jsx`, `admin.js` | *PENDING* | Scheduled for backend Firebase Admin SDK `deleteUser` endpoint integration. |
+| **BUG-10** | Admin user deletion leaves orphaned account in Firebase Auth | High | `AdminUsers.jsx`, `admin.js` | **RESOLVED** | Added fail-closed `POST /api/admin/delete-user` revoking tokens & calling `auth.deleteUser(uid)`. |
 
 ---
 

@@ -16,13 +16,14 @@
 4. [High-Level System Architecture & Data Flow](#4-high-level-system-architecture--data-flow)
 5. [Server, Proxy, DNS & Hosting Infrastructure](#5-server-proxy-dns--hosting-infrastructure)
 6. [Role-Based Access Control (RBAC) & Verification Lifecycle](#6-role-based-access-control-rbac--verification-lifecycle)
-7. [Complete Application Route Map](#7-complete-application-route-map)
-8. [Module-by-Module Deep Dive](#8-module-by-module-deep-dive)
-9. [Cloud Firestore Data Model & Collections](#9-cloud-firestore-data-model--collections)
-10. [Backend REST API Reference](#10-backend-rest-api-reference)
-11. [Environment Setup, Commands & Deployment](#11-environment-setup-commands--deployment)
-12. [Project Directory Tree](#12-project-directory-tree)
-13. [Known Architectural Boundaries & Future Engineering Backlog](#13-known-architectural-boundaries--future-engineering-backlog)
+7. [Complete Application & Client Routing Architecture](#7-complete-application--client-routing-architecture)
+8. [How Data Fetching & Real-Time Synchronization Works](#8-how-data-fetching--real-time-synchronization-works)
+9. [Module-by-Module Deep Dive](#9-module-by-module-deep-dive)
+10. [Cloud Firestore Data Model & Collections](#10-cloud-firestore-data-model--collections)
+11. [Backend Express Middleware Pipeline & Full REST API Routing Reference](#11-backend-express-middleware-pipeline--full-rest-api-routing-reference)
+12. [Environment Setup, Commands & Deployment](#12-environment-setup-commands--deployment)
+13. [Project Directory Tree](#13-project-directory-tree)
+14. [Known Architectural Boundaries & Future Engineering Backlog](#14-known-architectural-boundaries--future-engineering-backlog)
 
 ---
 
@@ -225,9 +226,22 @@ sequenceDiagram
 
 ---
 
-## 7. Complete Application Route Map
+## 7. Complete Application & Client Routing Architecture
 
-All routes are defined in [`frontend/src/App.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/App.jsx) using React `lazy()` code-splitting:
+All routes are configured in [`frontend/src/App.jsx`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/App.jsx) using `BrowserRouter`, React `lazy()` dynamic code-splitting, and `<Suspense fallback={<PageLoader />}>`. Every private portal route passes through `<ProtectedRoute allowedRoles={[...]}>` (`frontend/src/components/ProtectedRoute.jsx`).
+
+### 7.0 Route Guard Execution Flow (`ProtectedRoute.jsx`)
+```text
+Incoming Route Request
+   │
+   ├─► Auth Loading? ──────────────► Render Loading Spinner
+   ├─► !currentUser? ──────────────► Redirect to /login (preserving location.state.from)
+   ├─► Role not in allowedRoles? ──► Redirect to user's own dashboard (/admin/dashboard, etc.)
+   ├─► Alumni & status == 'pending'? ────────► Lock to /alumni/verification
+   ├─► Student & status == 'pending_admin_approval'? ► Lock to /student/waiting-room
+   ├─► Faculty & status pending? ───────────► Lock to /faculty/verification
+   └─► Verified & Approved ────────► Render Requested Portal Component
+```
 
 ### 7.1 Public Routes
 | Path | Component | Purpose |
@@ -290,7 +304,51 @@ All routes are defined in [`frontend/src/App.jsx`](file:///c:/Users/Nidhi%20Vekh
 
 ---
 
-## 8. Module-by-Module Deep Dive
+## 8. How Data Fetching & Real-Time Synchronization Works
+
+AlumniConneXIE operates a **dual-path data fetching engine** combining direct Cloud Firestore real-time listeners with authenticated Express REST API requests:
+
+```mermaid
+flowchart LR
+    UI["React Component / Page"]
+    Svc["Service Modules<br>(adminService, studentService,<br>facultyService, donationService)"]
+    API["Express REST API<br>(API_BASE_URL + Bearer ID Token)"]
+    FB["Firebase Web SDK<br>(Firestore + Auth)"]
+    Cache["SDK Memory Cache<br>(Delta Streaming)"]
+
+    UI -->|"1. Live Subscriptions (useEffect)"| Svc
+    Svc -->|"onSnapshot(query)"| FB
+    FB <-->|"WebChannel / gRPC"| Cache
+    FB -->|"2. Instant Snapshot Callbacks"| UI
+
+    UI -->|"3. Privileged / Secret Flows<br>(OTP, Register, Approvals, Delete, Donations)"| API
+    API -->|"Admin SDK / SMTP"| FB
+```
+
+### 8.1 Path A — Real-Time Firestore Subscriptions (`onSnapshot` Pattern)
+Instead of `setInterval` polling, dashboards and chat views subscribe directly to Cloud Firestore queries via modular services in `frontend/src/services/`:
+1. **Mount Subscription:** Inside `useEffect()`, a page calls a helper (e.g., `subscribeToAllAlumni`, `subscribeToApprovedEvents`, `subscribeToConnections`, `subscribeToMessages`, `subscribeToMyDonations`).
+2. **Real-Time WebChannel Stream:** Firestore opens a persistent connection and delivers an initial snapshot immediately, followed by tiny **incremental delta updates** whenever any document changes in the cloud.
+3. **Graceful Composite-Index Fallback:** Because multi-field Firestore `where() + orderBy()` queries require manual composite indexes, services such as `subscribeToAllJobs()` (`adminService.js`), `subscribeToDonations()` (`donationService.js`), and `subscribeToApprovedJobs()` (`firestore.js`) catch index errors and automatically fall back to an unordered query sorted in-memory via `safeToMillis()` (`firestore.js` lines 20–32).
+4. **Memory Leak Prevention:** Every subscriber returns Firestore's `unsubscribe()` cleanup function, which React invokes automatically on component unmount (`return () => unsub()`).
+
+### 8.2 Complete Service-Layer Data Fetching Map
+| Service File | Key Fetch / Subscribe Functions | Target Collection(s) & Query Scope |
+|:---|:---|:---|
+| [`adminService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/adminService.js) | `subscribeToTotalAlumni`, `subscribeToUsersByRole`, `subscribeToPendingJobsList`, `subscribeToAllEvents`, `subscribeToAdminMessages`, `subscribeToFeedbacks`, `subscribeToBugReports`, `getDepartmentStats` | `users` (`where role == ...`), `jobs`, `events`, `admin_messages`, `announcements`, `success_feed`, `feedbacks`, `bug_reports`, `notifications`, `site_config` |
+| [`studentService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/studentService.js) | `subscribeToApprovedEvents`, `subscribeToAllAlumni`, `rsvpForEvent`, `subscribeToUserRSVPs` | `events` (client-filtered approved), `users` (`role == 'alumni'` & `status == 'approved'`), `events/{id}/attendees`, atomic `increment(1)` & `arrayUnion()` |
+| [`facultyService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/facultyService.js) | `subscribeToDeptAlumniCount`, `subscribeToPendingVerifications`, `subscribeToFacultyJobs`, `subscribeToConnections`, `subscribeToMessages`, `sendMessage` | `users`, `events`, `jobs` (`where authorId == uid`), `connections` (`or(fromId == uid, toId == uid)` enriched with peer `users/{otherId}` lookup), `chats/{chatId}/messages` |
+| [`donationService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/donationService.js) | `submitDonation`, `subscribeToDonations`, `subscribeToMyDonations` | Calls backend `POST /api/alumni/donations` first for HMAC signature/ledger write; subscribes to `donations` (`donorId == uid` or full ledger for Admin) |
+| [`firestore.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/firestore.js) | `addSuccessStory`, `getSuccessStories`, `subscribeToPublicAnnouncements`, `subscribeToApprovedJobs`, `getGalleryImages` | `success_stories` merged with `success_feed`, `announcements`, `jobs` (`status == 'approved'`), `gallery` |
+
+### 8.3 Path B — Authenticated Express REST API Fetches (`fetch` + Firebase ID Token)
+Operations involving SMTP credentials, server-only secrets (`TOKEN_SIGNING_SECRET`), CSPRNG OTP generation, Admin Auth account deletion, or HMAC receipt signing communicate with [`API_BASE_URL`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/config/api.js) (`import.meta.env.VITE_API_URL || 'http://localhost:5000'`):
+- **Protected Calls Attach RS256 Bearer Tokens:** Admin approvals (`AdminUsers.jsx`), deletion (`POST /api/admin/delete-user`), and donations (`donationService.js`) retrieve `const token = await currentUser.getIdToken()` from Firebase Auth and attach `Authorization: Bearer <token>`.
+- **Client-Safe External Assets:** User profile links (`linkedin`, `github`, `website`) are normalized with `safeExternalUrl()` (`api.js`), images are compressed locally via `<canvas>` to Base64 (`Register.jsx`), and PDF certificates are synthesized offline-capable using `jsPDF`.
+
+---
+
+## 9. Module-by-Module Deep Dive
 
 ### 8.1 Universal Real-Time Institutional Settings (`InstitutionalSettings.jsx`)
 Rebuilt across all 4 roles (`AdminSettings`, `FacultySettings`, `StudentSettings`, `AlumniSettings`) to replace earlier non-persistent forms with live bidirectional Firestore synchronization (`onSnapshot(doc(db, 'users', currentUser.uid))`):
@@ -329,57 +387,97 @@ Rebuilt across all 4 roles (`AdminSettings`, `FacultySettings`, `StudentSettings
 
 ---
 
-## 9. Cloud Firestore Data Model & Collections
+## 10. Cloud Firestore Data Model & Collections
 
-All collection names referenced in `firestore.rules` and `frontend/src/services/*.js`:
+All collection names referenced in [`firestore.rules`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/firestore.rules) and `frontend/src/services/*.js`:
 
-| Collection | Access Pattern | Key Document Fields & Purpose |
+| Collection | Firestore Access Rule Summary | Key Document Fields & Purpose |
 |:---|:---|:---|
-| **`users/{userId}`** | Auth Read; Owner Create; Owner/Admin Update; Admin Delete | `email`, `name`/`displayName`, `role`, `status`, `dept`/`department`, `batch`, `rollNumber`, `company`, `designation`, `rsvps[]`, `privacySettings{}`, `notificationPreferences{}`, `createdAt`, `approvedAt` |
-| **`otps/{email}`** | **Backend Admin SDK Only** (`allow read, write: if false` for clients) | `otp` (6-digit string), `expiresAt` (epoch ms, +10 min), `createdAt`, `attempts` (failed verification counter, max 5) |
-| **`events/{eventId}`** | Auth Read; Non-Student Create; Author Update/Delete | `title`, `description`, `dept`, `authorId`, `attendees` (atomic counter), `status`, `createdAt`, plus subcollection `attendees/{userId}` |
-| **`announcements/{id}`** | Public Read (`if true`); Non-Student Create; Author Update/Delete | `title`, `content`, `type`, `eventId`, `targetAudience`, `dept`, `authorId`, `createdAt` |
-| **`jobs/{jobId}`** | Auth Read; Non-Student Create/Update/Delete | Job title, company, description, poster UID, `status` (`pending_admin_approval` / `approved` / `rejected`), `rejectReason`, timestamps |
-| **`connections/{id}`** | Auth Read/Create/Update; Admin Delete | Mentorship handshake records linking `requesterId` (student) and `mentorId` (alumni) |
-| **`chats/{chatId}`** | Auth Read/Write | Peer conversation rooms with subcollection `messages/{messageId}` |
-| **`donations/{id}`** | Auth Read/Write | `donorId`, `donorRole`, `donorName`, `amount`, `category`, `message`, `status`, `createdAt` |
-| **`success_stories/{id}`** | Auth Read/Create; Owner (`userId`) Update/Delete | `userId`, `authorName`, `authorRole`, `avatar`, `content`, `type`, `likes`, `comments`, `tags`, `timestamp` |
-| **`success_feed/{id}`** | Auth Read/Create/Update/Delete | Admin-curated featured alumni achievements (`name`, `achievement`, `company`, `role`, `dept`, `createdAt`) |
-| **`event_rsvps/{id}`** | Auth Read/Write | Event registration records |
-| **`job_applications/{id}`** | Auth Read/Write | Student applications to posted vacancies |
-| **`notifications/{id}`** | Frontend job alert writes (`adminService.js`) | `userId`, `type` (`job_approved` / `job_rejected`), `message`, `read`, `createdAt` |
-| **`admin_messages/{id}`** | Admin-only Read/Write (`isAdmin()`) | Direct institutional inbox communications |
-| **`feedbacks/{id}`** & **`bug_reports/{id}`** | Auth Read/Write | Student helpdesk tickets and issue reports |
+| **`users/{userId}`** | Auth Read; Self Create (`student`/`alumni`/`faculty`, pending only); Owner Update (immutable `role`/`status`/`verified`/`approvedAt`/`maintenanceMode`/`systemBanner`); Admin Full Update/Delete | `email`, `name`/`displayName`, `role`, `status`, `dept`/`department`, `batch`, `rollNumber`, `company`, `designation`, `rsvps[]`, `privacySettings{}`, `notificationPreferences{}`, `createdAt`, `approvedAt` |
+| **`users/{userId}/private/{doc}`** | Owner (`auth.uid == userId`) or Admin Read/Write only | Sensitive documents (`idCardUrl`, private verification records) |
+| **`otps/{email}`** | **Backend Admin SDK Only** (`allow read, write: if false`) | `otp` (`crypto.randomInt`), `expiresAt` (+10 min TTL), `createdAt`, `attempts` (max 5) |
+| **`login_lockouts/{email}`** | **Backend Admin SDK Only** (`allow read, write: if false`) | `attempts` (0–5), `lockedUntil` (epoch ms, +30 min), `updatedAt` |
+| **`verification_tokens/{id}`** | **Backend Admin SDK Only** (`allow read, write: if false`) | Reserved backend verification namespace |
+| **`events/{eventId}`** | Auth Read; Non-Student Create; Author/Admin Update/Delete (plus `attendees` increment) | `title`, `description`, `dept`, `authorId`, `attendees`, `status`, `createdAt`, subcollection `attendees/{userId}` |
+| **`event_registrations/{id}`** | Owner (`userId`) or Admin Read; Owner Create | Event QR registration passes (`eventId`, `userId`, `name`, `email`, `registeredAt`) |
+| **`announcements/{id}`** | Public Read (`if true`); Non-Student Create; Author/Admin Update/Delete | `title`, `content`, `type`, `eventId`, `targetAudience`, `dept`, `authorId`, `createdAt` |
+| **`jobs/{jobId}`** | Auth Read; Non-Student Create (`status: pending_admin_approval`); Owner Edit (cannot change `status`); Admin Full Control | `title`, `company`, `type`, `location`, `description`, `authorId`, `postedBy`, `status`, `rejectReason`, timestamps |
+| **`connections/{id}`** | Participant (`fromId` / `toId`) or Admin Read/Update/Delete; Requester (`fromId`) Create | Sorted ID `[uidA, uidB].sort().join('_')`, `fromId`, `toId`, `status` (`pending` / `accepted` / `declined`) |
+| **`chats/{chatId}`** | **Strict Chat Participants Only** (`isChatParticipant(chatId)`) or Admin; message `senderId == auth.uid` | Peer room `[uid1, uid2].sort().join('_')` with subcollection `messages/{messageId}` (`senderId`, `text`, `createdAt`) |
+| **`donations/{id}`** | Donor (`donorId`) or Admin Read; Admin/Owner Positive-Amount Create; Admin Update/Delete | `donorId`, `donorRole`, `donorName`, `amount`, `category`, `status` (`verified_pledge`), `receiptSignature` (HMAC-SHA256), `issuedAt` |
+| **`success_stories/{id}`** | Auth Read; Owner (`userId`) Create/Update/Delete | `userId`, `authorName`, `authorRole`, `avatar`, `content`, `type`, `likes`, `comments`, `tags`, `timestamp` |
+| **`success_feed/{id}`** | Auth Read; Admin Create/Update/Delete | Admin-curated featured alumni achievements (`name`, `achievement`, `company`, `role`, `dept`, `createdAt`) |
+| **`event_rsvps/{id}`** | Owner (`userId`) or Admin Read/Write | Event attendance confirmations |
+| **`job_applications/{id}`** | Applicant (`applicantId`), Job Poster (`jobAuthorId`), or Admin Read; Applicant Write | `jobId`, `applicantId`, `applicantName`, `resume`, `phone`, `message`, `status`, `createdAt` |
+| **`notifications/{id}`** | Recipient (`userId`) or Admin Read/Update/Delete; Admin Create | `userId`, `type` (`job_approved` / `job_rejected`), `message`, `read`, `createdAt` |
+| **`admin_messages/{id}`** | Authenticated Sender (`senderId`) Create; Admin Read/Update/Delete | Direct institutional support/helpdesk messages to Administration |
+| **`feedbacks/{id}`** & **`bug_reports/{id}`** | Owner (`studentId` / `reporterId`) or Admin Read; Owner Create; Admin Triage | Event ratings/feedback (`feedbacks`) and portal issue tickets (`bug_reports`) |
+| **`site_config/{id}`** & **`gallery/{id}`** | Public Read (`if true`); Admin Write | Landing page gallery & global maintenance banner configuration |
 
 ---
 
-## 10. Backend REST API Reference
+## 11. Backend Express Middleware Pipeline & Full REST API Routing Reference
 
-Base URL: `http://localhost:5000/api` (Protected globally by `helmet`, dynamic `cors`, and `generalLimiter` = 100 req / 15 min per IP).
+Base URL: `${VITE_API_URL}` (Local: `http://localhost:5000/api`)
 
-| Method & Endpoint | Rate Limiter / Middleware | Request Payload | Success Response |
+### 11.1 Global Request Execution Pipeline ([`backend/src/server.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/server.js))
+```text
+Incoming HTTP Request
+  ├─► 1. app.set('trust proxy', 1)       ──► Resolves real client IP behind cloud load balancers
+  ├─► 2. helmet()                        ──► Attaches HTTP security response headers
+  ├─► 3. cors({ origin: validator })     ──► Enforces dynamic production/dev origin whitelist
+  ├─► 4. generalLimiter (/api)           ──► 100 requests / 15 min per IP
+  ├─► 5. express.json({ limit: '1mb' })  ──► Parses JSON payloads safely (1 MB DoS cap)
+  ├─► 6. morgan(combined | dev)          ──► Structured HTTP access logging
+  ├─► 7. apiRouter (/api)                ──► Routes to /health, /auth/*, /admin/*, /alumni/*
+  ├─► 8. 404 NotFound Handler            ──► Structured JSON error for unknown paths
+  └─► 9. errorHandler                    ──► Centralized graceful error serializer
+```
+
+### 11.2 Auth & Lockout Router (`/api/auth/*` — [`backend/src/routes/auth.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/routes/auth.js))
+| Method & Full Path | Middleware Stack | Request Body | Responses |
 |:---|:---|:---|:---|
-| `GET /api/health` | `generalLimiter` | *None* | `200 OK`: `{ status: "healthy", timestamp, uptime }` |
-| `POST /api/auth/send-otp` | `otpSendLimiter` (5 req / 15 min / IP) | `{ "email": "user@xavier.ac.in" }` | `200 OK`: `{ success: true, message }` (`503` if SMTP quota hit) |
-| `POST /api/auth/verify-otp` | `otpVerifyLimiter` (10 req / 15 min / IP) | `{ "email": "...", "otp": "123456" }` | `200 OK`: `{ success: true, message }` (`400` expired/wrong, `429` after 5 wrong tries) |
-| `POST /api/admin/approve-student` | `requireAdmin` | `{ "studentId": "uid", "email"?, "name"? }` | `200 OK`: `{ success: true, message }` + queues email |
-| `POST /api/admin/approve-alumni` | `requireAdmin` | `{ "alumniId": "uid", "email"?, "name"? }` | `200 OK`: `{ success: true, message }` + queues email |
-| `POST /api/admin/approve-faculty` | `requireAdmin` | `{ "facultyId": "uid", "email"?, "name"? }` | `200 OK`: `{ success: true, message }` + queues email |
-| `GET /api/alumni/profile` | `requireAuth` | `Authorization: Bearer <ID_TOKEN>` | `200 OK`: `{ message, user }` |
-| `GET /api/alumni/stats` | `generalLimiter` | *None* | `200 OK`: `{ activeAlumni, mentorshipConnections, countriesRepresented, topCompanies }` |
+| `GET /api/health` | `generalLimiter` | *None* | `200`: `{ status: "healthy", timestamp, uptime }` |
+| `POST /api/auth/send-otp` | `otpSendLimiter` (5 req / 15 min / IP) | `{ "email": "user@xavier.ac.in" }` | `200`: `{ success: true, message }`<br>`400`: Invalid email<br>`429`: Rate limit hit<br>`503`: Gmail SMTP daily quota exhausted (`550 5.4.5`) |
+| `POST /api/auth/verify-otp` | `otpVerifyLimiter` (10 req / 15 min / IP) | `{ "email": "...", "otp": "123456" }` | `200`: `{ success: true, message, verificationToken }` (HMAC-SHA256 15m token)<br>`400`: Expired/wrong OTP + remaining attempts<br>`429`: Locked after 5 invalid attempts |
+| `POST /api/auth/register` | `otpVerifyLimiter` | `{ email, password, role, verificationToken, additionalData }` | `200`: `{ success: true, mode: "server_provisioned" \| "client_provision_authorized", uid?, status }`<br>`400`/`403`: Bad password, forbidden `admin` role, or invalid `verificationToken`<br>`409`: Email already registered |
+| `POST /api/auth/login-status` | `loginAttemptLimiter` (30 req / 15 min / IP) | `{ "email": "..." }` | `200`: `{ isLocked: boolean, remainingSeconds: number, attempts: number }` |
+| `POST /api/auth/record-login-failure` | `loginAttemptLimiter` | `{ "email": "..." }` | `200`: Increments server counter; triggers 30-min lockout at 5th fail (`isLocked: true, remainingSeconds: 1800`) |
+| `POST /api/auth/clear-login-failures` | `loginAttemptLimiter` | `{ "email": "..." }` | `200`: `{ success: true }` (clears lockout on login success or verified password reset) |
+
+### 11.3 Admin Router (`/api/admin/*` — [`backend/src/routes/admin.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/routes/admin.js))
+*All Admin endpoints require `Authorization: Bearer <ID_TOKEN>` and fail-closed `requireAdmin` verification:*
+
+| Method & Full Path | Middleware | Request Body | Responses & Side Effects |
+|:---|:---|:---|:---|
+| `POST /api/admin/approve-student` | `requireAdmin` | `{ studentId, email?, name? }` | Updates Firestore `status: 'approved'` (if Admin DB active) & sends HTML-escaped welcome email; `200 OK` |
+| `POST /api/admin/approve-alumni` | `requireAdmin` | `{ alumniId, email?, name? }` | Updates Firestore `status: 'approved'` & sends HTML-escaped Alumni unlocked email; `200 OK` |
+| `POST /api/admin/approve-faculty` | `requireAdmin` | `{ facultyId, email?, name? }` | Updates Firestore `status: 'approved'` & sends HTML-escaped Faculty welcome email; `200 OK` |
+| `POST /api/admin/delete-user` | `requireAdmin` | `{ userId }` | Revokes refresh tokens, executes `auth.deleteUser(userId)`, deletes Firestore `/users/{userId}` doc (`400` if self-delete) |
+
+### 11.4 Alumni & Donations Router (`/api/alumni/*` — [`backend/src/routes/alumni.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/backend/src/routes/alumni.js))
+| Method & Full Path | Middleware | Request Body / Headers | Responses & Behavior |
+|:---|:---|:---|:---|
+| `GET /api/alumni/profile` | `requireAuth` | `Authorization: Bearer <ID_TOKEN>` | `200`: `{ message, user }` (verified decoded token) |
+| `POST /api/alumni/donations` | `requireAuth` | `Bearer <ID_TOKEN>`, `{ amount, category, donorRole, donorName, message }` | Validates `0 < amount <= 10,000,000`, signs receipt via `createReceiptSignature()` (`HMAC-SHA256`), writes to Firestore via Admin SDK (`200 OK`) |
+| `GET /api/alumni/stats` | `generalLimiter` | *None* | `200`: `{ activeAlumni, mentorshipConnections, topCompanies }` (live Firestore query when Admin DB configured) |
 
 ---
 
-## 11. Environment Setup, Commands & Deployment
+## 12. Environment Setup, Commands & Deployment
 
-### 11.1 Environment Variables Template (Do Not Commit Real Secrets)
+### 12.1 Environment Variables Template (Do Not Commit Real Secrets)
 
-**`backend/.env`**
+**`backend/.env`** (Production host requires `NODE_ENV=production` & Admin credentials)
 ```env
 PORT=5000
-NODE_ENV=development
+NODE_ENV=production
+ALLOW_DEV_AUTH_BYPASS=false
 FIREBASE_PROJECT_ID=your_firebase_project_id
 FIREBASE_SERVICE_ACCOUNT_PATH=./serviceAccountKey.json
+# Or provide raw/base64 JSON directly for cloud platforms (Render / Cloud Run / Railway):
+# FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account",...}
+TOKEN_SIGNING_SECRET=your_long_random_hmac_secret
 CLIENT_URL=https://your-production-domain.web.app
 
 # Gmail SMTP App Password (16-character token generated via Google 2FA App Passwords)
@@ -387,8 +485,9 @@ ADMIN_EMAIL=your_institutional_sender@gmail.com
 ADMIN_EMAIL_PASS=xxxx_xxxx_xxxx_xxxx
 ```
 
-**`frontend/.env`**
+**`frontend/.env` / `frontend/.env.production`**
 ```env
+VITE_API_URL=https://your-hosted-backend-domain.com
 VITE_FIREBASE_API_KEY=your_web_api_key
 VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
 VITE_FIREBASE_PROJECT_ID=your_firebase_project_id
@@ -398,7 +497,7 @@ VITE_FIREBASE_APP_ID=your_app_id
 VITE_FIREBASE_MEASUREMENT_ID=your_measurement_id
 ```
 
-### 11.2 Run Commands
+### 12.2 Local Development Run Commands
 
 **Terminal 1 — Start Backend API Gateway (`http://localhost:5000`)**
 ```powershell
@@ -414,7 +513,7 @@ npm install
 npm run dev
 ```
 
-### 11.3 Build, Lint & Rules Deployment
+### 12.3 Build, Lint & Firebase Production Deployment
 ```powershell
 # Production frontend bundle check (Outputs to frontend/dist/)
 npm --prefix frontend run build
@@ -422,29 +521,31 @@ npm --prefix frontend run build
 # ESLint validation
 npm --prefix frontend run lint
 
-# Deploy Firestore RBAC rules & composite indexes
+# Deploy Firestore RBAC rules & Hosting SPA (configured in firebase.json)
 firebase deploy --only firestore:rules
+firebase deploy --only hosting
 ```
 
 ---
 
-## 12. Project Directory Tree
+## 13. Project Directory Tree
 
 ```text
 Home_panal/
 ├── backend/
 │   ├── src/
-│   │   ├── config/firebase.js          # Firebase Admin SDK + serviceAccountKey.json loader
+│   │   ├── config/firebase.js          # Firebase Admin SDK (file path or env JSON)
 │   │   ├── middlewares/
-│   │   │   ├── auth.js                 # requireAuth & requireAdmin JWT verification guards
+│   │   │   ├── auth.js                 # Fail-closed requireAuth & requireAdmin JWT guards
 │   │   │   ├── errorHandler.js         # Global Express JSON error responder
-│   │   │   └── rateLimiter.js          # generalLimiter, otpSendLimiter, otpVerifyLimiter
+│   │   │   └── rateLimiter.js          # generalLimiter, otpSendLimiter, otpVerifyLimiter, loginAttemptLimiter
 │   │   ├── routes/
-│   │   │   ├── admin.js                # Student/Alumni/Faculty approval + SMTP welcome mail
-│   │   │   ├── alumni.js               # Protected profile check & alumni stats routes
-│   │   │   ├── auth.js                 # OTP send/verify with Firestore + RAM persistence
+│   │   │   ├── admin.js                # Approvals (escaped HTML) + synchronized /delete-user
+│   │   │   ├── alumni.js               # Protected profile check, HMAC /donations & live stats
+│   │   │   ├── auth.js                 # CSPRNG OTP, /register proof validation & server lockouts
 │   │   │   └── index.js                # /api/health & route mounting
-│   │   └── server.js                   # Helmet, dynamic CORS, rate limiters & Express boot
+│   │   ├── utils/security.js           # escapeHtml, HMAC tokens, receipt signing
+│   │   └── server.js                   # trust proxy, Helmet, strict CORS, rate limiters & Express boot
 │   └── package.json
 ├── frontend/
 │   ├── src/
@@ -458,6 +559,7 @@ Home_panal/
 │   │   │   ├── AlumniMap.jsx           # Leaflet + MarkerClusterGroup global map
 │   │   │   ├── DashboardLayout.jsx & DashboardSidebar.jsx
 │   │   │   └── ProtectedRoute.jsx      # Role + verification status route guard
+│   │   ├── config/api.js               # Centralized VITE_API_URL + safeExternalUrl() sanitizer
 │   │   ├── context/
 │   │   │   ├── AuthContext.jsx         # Auth provider (Signup, Login, Google, LinkedIn)
 │   │   │   └── ThemeContext.jsx        # Light/Dark mode context
@@ -466,27 +568,27 @@ Home_panal/
 │   │   │   ├── alumni/                 # 9 Alumni portal views + AlumniDonation
 │   │   │   ├── faculty/                # 10 Faculty portal views
 │   │   │   ├── student/                # 7 Student portal views + StudentHome
-│   │   │   ├── Home.jsx, LoginSelector.jsx, Register.jsx, RoleLogin.jsx
+│   │   │   └── Home.jsx, LoginSelector.jsx, Register.jsx, RoleLogin.jsx
 │   │   ├── services/                   # adminService, donationService, facultyService, firestore, studentService
 │   │   ├── App.jsx                     # Route configuration & lazy loading
 │   │   └── firebase.js                 # Client Firebase SDK init
 │   ├── vite.config.js
 │   └── package.json
-├── firebase.json                       # Points Firestore rules & indexes files
-├── firestore.rules                     # Database-level RBAC security rules
+├── firebase.json                       # Firestore rules/indexes & Hosting (frontend/dist SPA)
+├── firestore.rules                     # Deployed database-level RBAC security rules
 ├── firestore.indexes.json              # Composite index config
 ├── PROGRESS.md                         # Chronological sprint & bug resolution ledger
 ├── PROJECT_DOCUMENTATION.md            # This master project documentation
 ├── SECURITY_ARCHITECTURE.md            # Cryptographic algorithms & security deep dive
+├── VULNERABILITY_ASSESSMENT.md         # Threat surface, vulnerability audit & fixes
 └── README.md                           # Repository landing overview
 ```
 
 ---
 
-## 13. Known Architectural Boundaries & Future Engineering Backlog
+## 14. Known Architectural Boundaries & Future Engineering Backlog
 
-To keep documentation 100% transparent and accurate against the current codebase:
-1. **Production Deployment Flags:** In `backend/src/middlewares/auth.js` and `backend/src/server.js`, development bypass behavior activates whenever `process.env.NODE_ENV !== 'production'`. Setting `NODE_ENV=production` and providing a valid `serviceAccountKey.json` is mandatory before public hosting.
-2. **Legacy Mock & Fallback References:** While Dashboards, Profiles, Helpdesk, Donations, and Settings run on live Firestore queries, `frontend/src/data/mockData.js` and certain sub-views (e.g., `AlumniDirectory.jsx` / dashboard charts / `/api/alumni/stats`) still have scheduled real-data wiring items tracked in `PROGRESS.md`.
-3. **Full Firebase Auth Deletion Sync:** Deleting a user from `AdminUsers.jsx` currently deletes their Firestore document (`deleteDoc`); synchronizing full `admin.auth().deleteUser(uid)` via a dedicated backend endpoint is on the backlog.
-4. **External Payment Gateway:** `donationService.js` records donations directly to Firestore (`status: 'completed'`) for institutional demo/receipt generation without charging a real Razorpay/Stripe payment processor yet.
+With Sprint 14's security remediations applied and verified:
+1. **Hosting Runtime Requirements:** Hosted backend deployments must set `NODE_ENV=production`, `FIREBASE_SERVICE_ACCOUNT_JSON` (or `serviceAccountKey.json`), and a strong `TOKEN_SIGNING_SECRET`, while the frontend production build requires `VITE_API_URL` pointing to the hosted API.
+2. **Legacy Chart Fallbacks:** `adminService.js` (`getDepartmentStats`) and `frontend/src/data/mockData.js` still contain fallback sample figures only when Firestore collections return zero matching records; wiring live cross-department aggregations cleanly is scheduled on the analytics backlog.
+3. **External Payment Gateway Settlement:** `/api/alumni/donations` validates amounts and computes cryptographic HMAC-SHA256 receipt signatures, recording donations as `verified_pledge`; plugging in Razorpay/Stripe payment checkout webhooks will upgrade pledge tracking to automated bank settlement.

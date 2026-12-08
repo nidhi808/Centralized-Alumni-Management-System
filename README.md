@@ -12,7 +12,7 @@
 
 **An enterprise-grade, full-stack institutional ecosystem connecting Students, Faculty, Alumni, and Administrators for Xavier Institute of Engineering (XIE).**
 
-[Features](#-key-features-across-panels) • [System Architecture](#-system-architecture) • [Scalability](#-system-scalability--capacity-handling) • [Security & Cryptography](#️-cyber-security--threat-modeling) • [Caching](#-caching-strategy--performance-optimization) • [Tech Stack](#-tech-stack--libraries) • [Setup Guide](#-how-to-setup--run-the-project)
+[Features](#-key-features-across-panels) • [System Architecture](#-system-architecture) • [Data Fetching](#-how-data-fetching--communication-work) • [Security & Cryptography](#️-cyber-security--threat-modeling) • [API Routing](#-api-documentation) • [Project Docs](PROJECT_DOCUMENTATION.md) • [Security Docs](SECURITY_ARCHITECTURE.md) • [Risk Audit](VULNERABILITY_ASSESSMENT.md)
 
 </div>
 
@@ -23,7 +23,7 @@
 - [💡 Our Approach to Solving the Problem](#-our-approach-to-solving-the-problem)
 - [🏛️ System Architecture](#-system-architecture)
 - [🔄 User Flow Diagram](#-user-flow-diagram)
-- [📡 How Communication Works](#-how-communication-works)
+- [📡 How Data Fetching & Communication Work](#-how-data-fetching--communication-work)
 - [✨ Key Features Across Panels](#-key-features-across-panels)
 - [🛠️ Tech Stack & Libraries](#-tech-stack--libraries)
 - [📈 System Scalability & Capacity Handling](#-system-scalability--capacity-handling)
@@ -194,26 +194,24 @@ sequenceDiagram
 
 ---
 
-## 📡 How Communication Works
+## 📡 How Data Fetching & Communication Work
 
-AlumniConneXIE implements a **multi-channel, synchronized communication architecture**:
+AlumniConneXIE implements a **dual-path reactive + REST communication architecture** (documented fully in [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)):
 
-### 1. Real-Time 1-on-1 Mentorship Chat
-- **Handshake Protocol**: Mentorship begins with a `connections` document. Once the mentor accepts, a private peer room is established.
-- **WebSocket-like Reactivity**: Utilizes Firestore snapshot listeners (`onSnapshot`) to listen for new messages instantly without polling.
-- **Bidirectional Lookup**: Connections query both `requesterId == uid` and `mentorId == uid` so either party can view their chat history seamlessly.
+### 1. Real-Time Cloud Firestore Streams (`onSnapshot`)
+- **Zero-Polling Updates:** Service modules (`adminService.js`, `studentService.js`, `facultyService.js`, `donationService.js`, `firestore.js`, and `InstitutionalSettings.jsx`) open persistent WebChannel listeners via `onSnapshot()`.
+- **Resilient Composite-Index Fallbacks:** Queries requiring composite indexes automatically fall back to client-side `safeToMillis()` sorting so dashboards never crash before manual index creation.
 
-### 2. Free Automated Transactional Email Dispatcher
-- **Zero-Cloud-Cost Design**: Built using Node.js and Nodemailer with an authenticated Gmail App Password relay, avoiding expensive serverless plan upgrades.
-- **Dynamic HTML Templates**: Custom responsive email layouts dispatched automatically for:
-  - **Account Verification Approved**: Sends direct dashboard login credentials.
-  - **Job Referral Alerts**: Informs applicants of employer interest.
-  - **Mentorship Request Updates**: Alerts mentors to incoming student requests.
-- **Self-Healing Fallback**: If the Express backend server is undergoing maintenance, frontend transactions update Firestore directly, ensuring admins are never blocked.
+### 2. Real-Time 1-on-1 Mentorship Chat
+- **Handshake Protocol:** Mentorship begins with a sorted `connections` document (`[uidA, uidB].sort().join('_')`). Once accepted, private peer messaging opens on `chats/{chatId}/messages`.
+- **Participant-Locked Access:** Firestore security rules enforce strict `isChatParticipant(chatId)` verification so external users cannot read peer messages.
 
-### 3. College-Wide Announcements & Feed
-- **Live Broadcast Feed**: Administrators publish official campus updates, alumni meets, and guest lecture invitations to the `announcements` collection.
-- **Priority Badging**: Important updates are pinned to the top of Student and Alumni dashboards with timestamp badges.
+### 3. Authenticated Express REST API Gateway (`VITE_API_URL`)
+- **Server-Side Sensitive Flows:** Registration OTP dispatch/verification (`POST /api/auth/send-otp`, `verify-otp`, `register`), DigiLocker-grade server lockout tracking, admin approval emails (`POST /api/admin/approve-*`), synchronized Auth+Firestore deletion (`POST /api/admin/delete-user`), and HMAC-SHA256 signed donations (`POST /api/alumni/donations`) route through Express with `Authorization: Bearer <ID_TOKEN>` and fail-closed `requireAuth`/`requireAdmin` verification.
+- **Automated HTML Email Dispatcher:** Uses Nodemailer with a Gmail App Password (`STARTTLS`), `escapeHtml()` output sanitization, and Gmail daily quota handling (`550 5.4.5`).
+
+### 4. College-Wide Announcements & Feed
+- **Live Broadcast Feed:** Administrators and Faculty publish official campus updates to `announcements`, streamed publicly to landing tickers and portals.
 
 ---
 
@@ -414,30 +412,27 @@ flowchart TD
 
 ### 🛡️ Active Enterprise Security Hardening & Defenses
 
-All four core operational vulnerabilities have been formally resolved in the production codebase:
+> Full threat modeling, cryptographic analysis, and remediation verification are detailed in **[SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md)** and **[VULNERABILITY_ASSESSMENT.md](VULNERABILITY_ASSESSMENT.md)**.
 
-1. **Multi-Tier Rate Limiting (`backend/src/middlewares/rateLimiter.js`)**:
-   - `otpSendLimiter`: Strictly limits OTP requests to **5 dispatches per 15 minutes per IP**, neutralizing email-bombing and safeguarding SMTP quotas.
-   - `otpVerifyLimiter`: Restricts verification attempts to **10 per 15 minutes per IP**, preventing automated 6-digit PIN brute-force scans.
-   - `generalLimiter`: Caps standard API calls to **100 requests per 15 minutes per IP**.
+All identified operational and architectural security risks (`VULN-01` – `VULN-09`) have been hardened and deployed:
 
-2. **Strict Dynamic CORS Whitelist (`backend/src/server.js`)**:
-   - Eliminated the wildcard `origin: '*'` policy. Replaced with an explicit domain whitelist (`http://localhost:5173`, `http://127.0.0.1:5173`, `https://alumniconnexie.web.app`, `process.env.CLIENT_URL`). Non-whitelisted origins are rejected with a CORS violation error.
+1. **Multi-Tier Rate Limiting & Proxy Trust (`backend/src/middlewares/rateLimiter.js`, `server.js`)**:
+   - `otpSendLimiter` (**5 / 15m / IP**), `otpVerifyLimiter` (**10 / 15m / IP**), `loginAttemptLimiter` (**30 / 15m / IP**), and `generalLimiter` (**100 / 15m / IP**), paired with `app.set('trust proxy', 1)` for cloud hosting.
 
-3. **Persistent Cloud Firestore OTP Storage (`backend/src/routes/auth.js`)**:
-   - Replaced fragile RAM-only storage with distributed Firestore documents (`otps/{email}`) featuring a 10-minute Time-To-Live (TTL).
-   - Enforces a **maximum 5 failed attempts lockout policy** that invalidates compromised OTPs immediately.
-   - Secured by `firestore.rules` (`match /otps/{otpId} { allow read, write: if false; }`), preventing direct client-side inspection or tampering.
+2. **Strict Dynamic CORS Whitelist & Fail-Closed Auth (`backend/src/server.js`, `middlewares/auth.js`)**:
+   - Removed wildcard `*` and unconditional dev bypasses; `requireAuth` & `requireAdmin` verify RS256 Firebase ID Tokens and fail closed (`401`/`403`) in production.
 
-4. **Transactional SMTP Quota Monitoring (`backend/src/routes/auth.js` & `admin.js`)**:
-   - Integrated targeted trap handlers for Gmail SMTP daily capacity limits (`550 5.4.5 Daily user-sending quota exceeded`).
-   - Ensures administrative approvals and user data persistence complete successfully even if the external email relay experiences temporary quota suspension.
+3. **CSPRNG Persistent OTPs & Signed Registration Proofs (`backend/src/routes/auth.js`, `utils/security.js`)**:
+   - OTP codes use `crypto.randomInt(100000, 1000000)`, persist in `/otps/{email}` (`allow read, write: if false;` in `firestore.rules`) with a 10-minute TTL and 5-attempt lockout, and issue an HMAC-SHA256 `verificationToken` validated at `/api/auth/register`.
 
-5. **DigiLocker-Grade 30-Minute Account Lockout Policy (`frontend/src/pages/RoleLogin.jsx`)**:
-   - Enforces a strict **5-attempt incorrect password ceiling**.
-   - Upon the 5th failed attempt, the account triggers an immediate **30-minute security suspension** displaying a prominent red alert banner with a **live real-time countdown timer (`MM:SS`)**.
-   - Input fields, social logins, and submit buttons are disabled throughout the lockout window, persisting across page refreshes and browser sessions.
-   - Includes a self-service **Instant Password Recovery Bridge** (`sendPasswordResetEmail`) allowing verified account holders to restore access immediately via their authenticated email inbox without waiting 30 minutes.
+4. **Server-Backed DigiLocker 30-Minute Login Lockout (`RoleLogin.jsx`, `/api/auth/*`)**:
+   - Synchronizes 5-attempt / 30-minute lockout telemetry across both browser `localStorage` and client-denied Firestore `/login_lockouts/{email}` records, paired with `sendPasswordResetEmail` recovery.
+
+5. **Hardened Participant-Scoped Firestore RBAC Rules (`firestore.rules` — Deployed Live)**:
+   - Blocks self-escalation on `/users/{uid}` (`role`, `status`, `verified` immutable by non-admins), isolates `/chats/{chatId}` strictly to `isChatParticipant(chatId)`, restricts `/donations`, `/feedbacks`, `/bug_reports`, `/job_applications`, `/connections`, and `/jobs` status changes to verified owners/admins, and secures `/otps`, `/login_lockouts`, and `/verification_tokens` server-only.
+
+6. **HTML Email Sanitization, Safe URLs & HMAC-Signed Donations (`admin.js`, `alumni.js`, `api.js`)**:
+   - Applies `escapeHtml()` to Nodemailer templates, enforces `http://`/`https://` via `safeExternalUrl()`, signs donation pledges with HMAC-SHA256 (`POST /api/alumni/donations`), and supports synchronized Firebase Auth + Firestore user deletion (`POST /api/admin/delete-user`).
 
 ---
 
@@ -460,141 +455,86 @@ Home_panal/
 ├── backend/                               # Node.js + Express API Backend
 │   ├── src/
 │   │   ├── config/
-│   │   │   └── firebase.js                # Firebase Admin SDK initialization
+│   │   │   └── firebase.js                # Firebase Admin SDK loader (file or env JSON)
 │   │   ├── middlewares/
-│   │   │   └── auth.js                    # Bearer token verification & admin guards
+│   │   │   ├── auth.js                    # Fail-closed Bearer token & admin RBAC guards
+│   │   │   ├── errorHandler.js            # Centralized JSON error responder
+│   │   │   └── rateLimiter.js             # Multi-tier OTP, login & general rate limiters
 │   │   ├── routes/
-│   │   │   ├── admin.js                   # Student, faculty & alumni approval endpoints
-│   │   │   ├── alumni.js                  # Alumni profile & statistics queries
-│   │   │   ├── auth.js                    # OTP & authentication services
-│   │   │   └── index.js                   # Unified route index & health check
-│   │   └── server.js                      # Express application entry point
-│   ├── .env                               # Backend environment secrets (SMTP, ports)
+│   │   │   ├── admin.js                   # Escaped HTML approval mails & /delete-user sync
+│   │   │   ├── alumni.js                  # Profile check, HMAC-signed donations & live stats
+│   │   │   ├── auth.js                    # CSPRNG OTP, /register proof & server lockouts
+│   │   │   └── index.js                   # Unified route index & /api/health
+│   │   ├── utils/
+│   │   │   └── security.js                # escapeHtml, HMAC tokens & receipt signature helpers
+│   │   └── server.js                      # Helmet, strict CORS, trust proxy & Express boot
+│   ├── .env                               # Backend secrets (SMTP, project ID, signing secret)
 │   └── package.json                       # Backend dependencies & scripts
 │
 ├── frontend/                              # React 19 + Vite Frontend Application
 │   ├── public/                            # Static logos, favicon, and college assets
 │   ├── src/
 │   │   ├── components/                    # Reusable modular UI components
-│   │   │   ├── alumni/                    # Alumni charts & impact statistics widgets
-│   │   │   ├── ui/                        # Toast alerts, modals, dialogs, theme toggle
-│   │   │   ├── AlumniMap.jsx              # Global interactive Leaflet / MapLibre map
-│   │   │   └── DashboardLayout.jsx        # Glassmorphic sidebar navigation layout
+│   │   │   ├── admin/ & faculty/          # Role layouts & analytics charts
+│   │   │   ├── alumni/                    # Alumni charts, referrals & impact widgets
+│   │   │   ├── settings/
+│   │   │   │   └── InstitutionalSettings.jsx # Real-time 6-tab settings & password update engine
+│   │   │   ├── ui/                        # Toast alerts, modals, dialogs
+│   │   │   ├── AlumniMap.jsx              # Global interactive Leaflet map
+│   │   │   ├── ProtectedRoute.jsx         # Role & pending verification route guard
+│   │   │   └── DashboardLayout.jsx & DashboardSidebar.jsx
+│   │   ├── config/
+│   │   │   └── api.js                     # VITE_API_URL resolver & safeExternalUrl() sanitizer
 │   │   ├── context/
-│   │   │   └── AuthContext.jsx            # Global Firebase Auth state & user listeners
+│   │   │   ├── AuthContext.jsx            # Global Firebase Auth state & role listeners
+│   │   │   └── ThemeContext.jsx           # Light/Dark mode theme provider
 │   │   ├── pages/                         # Core role-based views
-│   │   │   ├── admin/                     # Admin dashboard, user verification, job approvals
-│   │   │   ├── alumni/                    # Alumni dashboard, mentorship hub, Bento profile
-│   │   │   ├── faculty/                   # Faculty dashboard, research, profile
-│   │   │   ├── student/                   # Student dashboard, mentorship network, profile
-│   │   │   ├── Home.jsx                   # Public institutional landing page
-│   │   │   ├── Register.jsx               # Multi-role verified onboarding form
-│   │   │   └── RoleLogin.jsx              # Role-specific secure authentication
-│   │   ├── services/                      # API client services (adminService, alumniService)
+│   │   │   ├── admin/                     # 11 Admin views (Users, Jobs, Analytics, Settings...)
+│   │   │   ├── alumni/                    # 9 Alumni views + 80G Donations & Settings
+│   │   │   ├── faculty/                   # 10 Faculty views + Settings
+│   │   │   ├── student/                   # 7 Student views + StudentHome & Settings
+│   │   │   ├── Home.jsx, LoginSelector.jsx, Register.jsx, RoleLogin.jsx
+│   │   ├── services/                      # adminService, studentService, facultyService, donationService, firestore
 │   │   ├── firebase.js                    # Client-side Firebase SDK configuration
-│   │   ├── App.jsx                        # Route switchers & protected route guards
+│   │   ├── App.jsx                        # Lazy-loaded route switchers & protected guards
 │   │   └── main.jsx                       # React DOM entry point
-│   ├── .env                               # Frontend environment secrets (Firebase config)
-│   ├── tailwind.config.js                 # Tailwind design theme, colors & font styles
-│   ├── vite.config.js                     # Vite build optimization & chunking settings
+│   ├── .env                               # Frontend environment secrets (Firebase & VITE_API_URL)
+│   ├── vite.config.js                     # Vite build optimization & Tailwind v4 plugin
 │   └── package.json                       # Frontend dependencies & build scripts
 │
-├── firestore.rules                        # Deployed Firestore database security rules
+├── firebase.json                          # Firestore rules, indexes & Firebase Hosting SPA config
+├── firestore.rules                        # Deployed participant & owner-scoped Firestore rules
 ├── firestore.indexes.json                 # Composite Firestore index specifications
-└── README.md                              # Comprehensive institutional documentation
+├── PROJECT_DOCUMENTATION.md               # Exhaustive technical guide, routing & data fetching
+├── SECURITY_ARCHITECTURE.md               # Cryptographic algorithms & protocol internals
+├── VULNERABILITY_ASSESSMENT.md            # Threat surface audit & Sprint 14 fix verification
+├── PROGRESS.md                            # Chronological sprint & bug resolution log
+└── README.md                              # Repository landing documentation
 ```
 
 ---
 
 ## 🔌 API Documentation
 
-Base URL: `http://localhost:5000/api`
+Base URL: `${VITE_API_URL}/api` (Local: `http://localhost:5000/api`)  
+*(Full request/response schemas and data-fetching diagrams available in [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md#11-backend-express-middleware-pipeline--full-rest-api-routing-reference).)*
 
-### 1. Health Check
-- **Endpoint**: `GET /health`
-- **Description**: Verify backend server status and uptime.
-- **Response**:
-  ```json
-  {
-    "status": "healthy",
-    "timestamp": "2026-11-20T03:30:00.000Z",
-    "uptime": 124.5
-  }
-  ```
-
-### 2. Approve Alumni Registration
-- **Endpoint**: `POST /admin/approve-alumni`
-- **Headers**: `Authorization: Bearer <ID_TOKEN>`, `Content-Type: application/json`
-- **Request Body**:
-  ```json
-  {
-    "alumniId": "UID_1234567890",
-    "email": "alumni.graduate@example.com",
-    "name": "Miss Nidhi Vekhande"
-  }
-  ```
-- **Response** (`200 OK`):
-  ```json
-  {
-    "message": "Alumni approved and notification email sent successfully",
-    "alumniId": "UID_1234567890"
-  }
-  ```
-
-### 3. Approve Student Registration
-- **Endpoint**: `POST /admin/approve-student`
-- **Headers**: `Authorization: Bearer <ID_TOKEN>`, `Content-Type: application/json`
-- **Request Body**:
-  ```json
-  {
-    "studentId": "UID_0987654321",
-    "email": "student@student.xavier.ac.in",
-    "name": "Student Name"
-  }
-  ```
-- **Response** (`200 OK`):
-  ```json
-  {
-    "message": "Student approved and notification email sent successfully",
-    "studentId": "UID_0987654321"
-  }
-  ```
-
-### 4. Approve Faculty Registration
-- **Endpoint**: `POST /admin/approve-faculty`
-- **Headers**: `Authorization: Bearer <ID_TOKEN>`, `Content-Type: application/json`
-- **Request Body**:
-  ```json
-  {
-    "facultyId": "UID_5432167890",
-    "email": "professor@xavier.ac.in",
-    "name": "Dr. Professor"
-  }
-  ```
-- **Response** (`200 OK`):
-  ```json
-  {
-    "message": "Faculty approved and notification email sent successfully",
-    "facultyId": "UID_5432167890"
-  }
-  ```
-
-### 5. Send Email OTP Verification
-- **Endpoint**: `POST /auth/send-otp`
-- **Request Body**:
-  ```json
-  {
-    "email": "applicant@student.xavier.ac.in",
-    "role": "student"
-  }
-  ```
-- **Response** (`200 OK`):
-  ```json
-  {
-    "success": true,
-    "message": "Verification code dispatched to your email."
-  }
-  ```
+| Method & Endpoint | Protection / Middleware | Purpose |
+|:---|:---|:---|
+| `GET /api/health` | `generalLimiter` | Verify backend server health & uptime |
+| `POST /api/auth/send-otp` | `otpSendLimiter` (5/15m) | Generate CSPRNG 6-digit OTP (`otps/{email}`) & email via Gmail SMTP |
+| `POST /api/auth/verify-otp` | `otpVerifyLimiter` (10/15m) | Verify OTP (5-try lockout) & return 15m HMAC `verificationToken` |
+| `POST /api/auth/register` | `otpVerifyLimiter` | Validate OTP proof, block `admin` self-signup & provision account |
+| `POST /api/auth/login-status` | `loginAttemptLimiter` | Read server-side 30-min lockout state for an email |
+| `POST /api/auth/record-login-failure` | `loginAttemptLimiter` | Increment failed login attempts; trigger 30-min ban at 5th fail |
+| `POST /api/auth/clear-login-failures` | `loginAttemptLimiter` | Clear server lockout upon valid login or email reset |
+| `POST /api/admin/approve-student` | `requireAdmin` | Approve student & send HTML-escaped welcome email |
+| `POST /api/admin/approve-alumni` | `requireAdmin` | Approve alumni & send HTML-escaped welcome email |
+| `POST /api/admin/approve-faculty` | `requireAdmin` | Approve faculty & send HTML-escaped welcome email |
+| `POST /api/admin/delete-user` | `requireAdmin` | Revoke tokens + `auth.deleteUser(uid)` + delete Firestore doc |
+| `GET /api/alumni/profile` | `requireAuth` | Return verified RS256 decoded Firebase token identity |
+| `POST /api/alumni/donations` | `requireAuth` | Validate amount & sign pledge receipt with HMAC-SHA256 |
+| `GET /api/alumni/stats` | `generalLimiter` | Return alumni & mentorship counts from Firestore |
 
 ---
 
@@ -629,8 +569,12 @@ cd Centralized-Alumni-Management-System
 3. Create a `.env` file in `backend/`:
    ```env
    PORT=5000
-   NODE_ENV=development
+   NODE_ENV=development # Set to 'production' when hosting publicly
+   ALLOW_DEV_AUTH_BYPASS=false
    FIREBASE_PROJECT_ID=alumni-management-system-xie
+   TOKEN_SIGNING_SECRET=your_random_hmac_signing_secret
+   CLIENT_URL=https://alumniconnect-55eb6.web.app
+   # FIREBASE_SERVICE_ACCOUNT_JSON={"type":"service_account",...}
 
    # Automated Free Email Configuration (Gmail SMTP)
    ADMIN_EMAIL=alumniconnect28@gmail.com
@@ -656,6 +600,7 @@ cd Centralized-Alumni-Management-System
    ```
 3. Create a `.env` file in `frontend/`:
    ```env
+   VITE_API_URL=http://localhost:5000 # Set to your hosted backend URL in production
    VITE_FIREBASE_API_KEY=AIzaSy...
    VITE_FIREBASE_AUTH_DOMAIN=alumni-management-system-xie.firebaseapp.com
    VITE_FIREBASE_PROJECT_ID=alumni-management-system-xie
@@ -671,10 +616,12 @@ cd Centralized-Alumni-Management-System
 
 ---
 
-### 4️⃣ Deploy Firestore Security Rules (Optional / Production)
-To deploy the included database protection rules:
+### 4️⃣ Deploy Firestore Security Rules & Hosting (Production)
+To build and deploy the protected rules and SPA bundle:
 ```bash
+npm --prefix frontend run build
 firebase deploy --only firestore:rules
+firebase deploy --only hosting
 ```
 
 ---
