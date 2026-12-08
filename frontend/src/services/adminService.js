@@ -150,27 +150,246 @@ export async function deleteEvent(eventId) {
     await deleteDoc(doc(db, 'events', eventId));
 }
 
-// ─── DEPARTMENT ANALYTICS ──────────────────────────────────
-export async function getDepartmentStats() {
-  const depts = ['CS', 'EE', 'ME', 'CE', 'CH', 'PH', 'MA', 'HS'];
-  const results = [];
-  for (const dept of depts) {
-    try {
-      const alumniQ = query(collection(db, 'users'), where('role', '==', 'alumni'), where('dept', '==', dept));
-      const jobsQ = query(collection(db, 'jobs'), where('dept', '==', dept), where('status', '==', 'approved'));
-      const [alumniSnap, jobsSnap] = await Promise.all([getDocs(alumniQ), getDocs(jobsQ)]);
-      if (alumniSnap.size > 0 || jobsSnap.size > 0) {
-        results.push({ dept, alumni: alumniSnap.size, placements: jobsSnap.size });
-      }
-    } catch (e) { /* skip */ }
+// ─── DEPARTMENT & REAL-TIME ANALYTICS AGGREGATIONS ─────────
+export function normalizeDeptCode(rawDept) {
+  const val = (rawDept || '').toLowerCase().trim();
+  if (!val) return 'Other';
+  if (val.includes('comp') || val === 'cs' || val === 'cse') return 'CS';
+  if (val.includes('info') || val === 'it') return 'IT';
+  if (val.includes('elect') || val.includes('extc') || val === 'ee' || val === 'ece') return 'EXTC';
+  if (val.includes('mech') || val === 'me') return 'ME';
+  if (val.includes('civil') || val === 'ce') return 'CE';
+  return 'Other';
+}
+
+function buildAnalyticsFromSnapshots(usersList, jobsList, eventsList, connsList = []) {
+  const deptMap = {
+    CS: { dept: 'CS', alumni: 0, students: 0, faculty: 0, placements: 0 },
+    IT: { dept: 'IT', alumni: 0, students: 0, faculty: 0, placements: 0 },
+    EXTC: { dept: 'EXTC', alumni: 0, students: 0, faculty: 0, placements: 0 },
+    ME: { dept: 'ME', alumni: 0, students: 0, faculty: 0, placements: 0 },
+  };
+
+  let alumniCount = 0;
+  let studentCount = 0;
+  let facultyCount = 0;
+  let mentorCount = 0;
+
+  const jobPosterSet = new Set();
+  const eventAuthorSet = new Set();
+  const userScoreMap = {};
+  const batchMap = {};
+
+  // Pre-build last 6 calendar months buckets
+  const now = new Date();
+  const monthBuckets = [];
+  const monthKeyIndex = {};
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    const label = d.toLocaleDateString('en-US', { month: 'short' });
+    monthKeyIndex[key] = monthBuckets.length;
+    monthBuckets.push({ month: label, registrations: 0, placements: 0, events: 0 });
   }
-  return results.length > 0 ? results : [
-    { dept: 'CS', alumni: 142, placements: 89 },
-    { dept: 'EE', alumni: 98, placements: 54 },
-    { dept: 'ME', alumni: 75, placements: 41 },
-    { dept: 'CE', alumni: 63, placements: 28 },
-    { dept: 'CH', alumni: 45, placements: 19 },
+
+  usersList.forEach((u) => {
+    const role = (u.role || '').toLowerCase();
+    const deptCode = normalizeDeptCode(u.department || u.dept);
+    if (!deptMap[deptCode]) {
+      deptMap[deptCode] = { dept: deptCode, alumni: 0, students: 0, faculty: 0, placements: 0 };
+    }
+
+    if (role === 'alumni') {
+      alumniCount += 1;
+      deptMap[deptCode].alumni += 1;
+    } else if (role === 'student') {
+      studentCount += 1;
+      deptMap[deptCode].students += 1;
+    } else if (role === 'faculty') {
+      facultyCount += 1;
+      deptMap[deptCode].faculty += 1;
+    }
+
+    if ((role === 'alumni' || role === 'faculty') && (u.availableForMentoring || u.allowStudentChat)) {
+      mentorCount += 1;
+    }
+
+    if (role === 'alumni' || role === 'faculty') {
+      userScoreMap[u.id] = {
+        id: u.id,
+        name: u.name || u.displayName || u.email?.split('@')[0] || 'Member',
+        role: role === 'faculty' ? 'Faculty' : 'Alumni',
+        dept: deptCode,
+        score: (u.status === 'approved' || u.verified ? 10 : 0) + (u.availableForMentoring ? 15 : 0),
+      };
+    }
+
+    const batchYear = (u.batch || '').toString().trim();
+    if (batchYear && /^\d{4}$/.test(batchYear)) {
+      if (!batchMap[batchYear]) batchMap[batchYear] = { year: batchYear, alumni: 0, students: 0, total: 0 };
+      if (role === 'alumni') batchMap[batchYear].alumni += 1;
+      if (role === 'student') batchMap[batchYear].students += 1;
+      batchMap[batchYear].total += 1;
+    }
+
+    const created = safeToDate(u.createdAt);
+    if (created) {
+      const mKey = `${created.getFullYear()}-${created.getMonth()}`;
+      if (mKey in monthKeyIndex) {
+        monthBuckets[monthKeyIndex[mKey]].registrations += 1;
+      }
+    }
+  });
+
+  let approvedJobsCount = 0;
+  let pendingJobsCount = 0;
+  jobsList.forEach((j) => {
+    const posterId = j.authorId || j.postedBy;
+    if (j.status === 'approved') {
+      approvedJobsCount += 1;
+      const deptCode = normalizeDeptCode(j.dept);
+      if (!deptMap[deptCode]) {
+        deptMap[deptCode] = { dept: deptCode, alumni: 0, students: 0, faculty: 0, placements: 0 };
+      }
+      deptMap[deptCode].placements += 1;
+
+      const created = safeToDate(j.createdAt);
+      if (created) {
+        const mKey = `${created.getFullYear()}-${created.getMonth()}`;
+        if (mKey in monthKeyIndex) {
+          monthBuckets[monthKeyIndex[mKey]].placements += 1;
+        }
+      }
+    } else if (j.status === 'pending_admin_approval') {
+      pendingJobsCount += 1;
+    }
+
+    if (posterId) {
+      jobPosterSet.add(posterId);
+      if (userScoreMap[posterId]) userScoreMap[posterId].score += 25;
+    }
+  });
+
+  eventsList.forEach((ev) => {
+    if (ev.authorId) {
+      eventAuthorSet.add(ev.authorId);
+      if (userScoreMap[ev.authorId]) userScoreMap[ev.authorId].score += 20;
+    }
+    const created = safeToDate(ev.createdAt);
+    if (created) {
+      const mKey = `${created.getFullYear()}-${created.getMonth()}`;
+      if (mKey in monthKeyIndex) {
+        monthBuckets[monthKeyIndex[mKey]].events += 1;
+      }
+    }
+  });
+
+  connsList.forEach((c) => {
+    if (c.status === 'accepted') {
+      if (c.toId && userScoreMap[c.toId]) userScoreMap[c.toId].score += 15;
+      if (c.fromId && userScoreMap[c.fromId]) userScoreMap[c.fromId].score += 10;
+    }
+  });
+
+  const deptData = Object.values(deptMap).filter(
+    (d) => ['CS', 'IT', 'EXTC', 'ME'].includes(d.dept) || d.alumni > 0 || d.students > 0 || d.placements > 0
+  );
+
+  const roleDistribution = [
+    { name: 'Alumni', value: alumniCount },
+    { name: 'Students', value: studentCount },
+    { name: 'Faculty', value: facultyCount },
   ];
+
+  const batchTrends = Object.values(batchMap).sort((a, b) => a.year.localeCompare(b.year));
+
+  const standardMembers = Math.max(0, alumniCount + facultyCount - mentorCount);
+  const engagementBreakdown = [
+    { name: 'Active Mentors', value: mentorCount },
+    { name: 'Job Posters', value: jobPosterSet.size },
+    { name: 'Event Organizers', value: eventAuthorSet.size },
+    { name: 'Community Members', value: standardMembers },
+  ];
+
+  const leaderboard = Object.values(userScoreMap)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5);
+
+  return {
+    totals: {
+      alumni: alumniCount,
+      students: studentCount,
+      faculty: facultyCount,
+      approvedJobs: approvedJobsCount,
+      pendingJobs: pendingJobsCount,
+      events: eventsList.length,
+    },
+    deptData,
+    roleDistribution,
+    monthlyTrends: monthBuckets,
+    batchTrends,
+    engagementBreakdown,
+    leaderboard,
+  };
+}
+
+export async function getDepartmentStats() {
+  try {
+    const [usersSnap, jobsSnap, eventsSnap] = await Promise.all([
+      getDocs(collection(db, 'users')),
+      getDocs(collection(db, 'jobs')),
+      getDocs(collection(db, 'events')),
+    ]);
+    const users = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const jobs = jobsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return buildAnalyticsFromSnapshots(users, jobs, events).deptData;
+  } catch (err) {
+    console.warn('Department stats query skipped:', err.message);
+    return [];
+  }
+}
+
+export function subscribeToLiveAnalytics(callback, { includeConnections = false } = {}) {
+  let users = [];
+  let jobs = [];
+  let events = [];
+  let conns = [];
+
+  const emit = () => {
+    callback(buildAnalyticsFromSnapshots(users, jobs, events, conns));
+  };
+
+  const unsubs = [];
+  unsubs.push(
+    onSnapshot(collection(db, 'users'), (snap) => {
+      users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      emit();
+    }, () => {})
+  );
+  unsubs.push(
+    onSnapshot(collection(db, 'jobs'), (snap) => {
+      jobs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      emit();
+    }, () => {})
+  );
+  unsubs.push(
+    onSnapshot(collection(db, 'events'), (snap) => {
+      events = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      emit();
+    }, () => {})
+  );
+
+  if (includeConnections) {
+    unsubs.push(
+      onSnapshot(collection(db, 'connections'), (snap) => {
+        conns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        emit();
+      }, () => {})
+    );
+  }
+
+  return () => unsubs.forEach((fn) => fn());
 }
 
 // ─── NOTIFICATIONS (Admin) ─────────────────────────────────

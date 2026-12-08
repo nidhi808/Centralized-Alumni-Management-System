@@ -9,6 +9,7 @@ import {
   subscribeToTotalEvents
 } from '../../services/facultyService';
 import SuccessFeed from '../../components/SuccessFeed';
+import FacultyDashboardCharts from '../../components/faculty/FacultyDashboardCharts';
 import { seedFirestoreCollections } from '../../services/firebaseSeed';
 import {
   FaUserGraduate, FaClock, FaUsers, FaCalendarAlt,
@@ -207,6 +208,9 @@ export default function FacultyDashboard() {
           <SuccessFeed />
         </div>
       </div>
+
+      {/* Live Faculty Analytics */}
+      <FacultyDashboardCharts />
     </FacultyLayout>
   );
 }

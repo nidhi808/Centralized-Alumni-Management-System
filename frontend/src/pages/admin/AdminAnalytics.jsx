@@ -5,19 +5,12 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   AreaChart, Area, PieChart, Pie, Cell, Legend
 } from 'recharts';
-import { getDepartmentStats, subscribeToTotalAlumni, subscribeToTotalStudents, subscribeToTotalFaculty } from '../../services/adminService';
+import {
+  subscribeToTotalAlumni, subscribeToTotalStudents, subscribeToTotalFaculty, subscribeToLiveAnalytics
+} from '../../services/adminService';
 import { FaChartBar, FaChartLine } from 'react-icons/fa';
 
 const PIE_COLORS = ['#086490', '#0ea5e9', '#6366f1', '#f59e0b', '#10b981'];
-
-const monthlyData = [
-  { month: 'Oct', registrations: 12, placements: 8 },
-  { month: 'Nov', registrations: 18, placements: 11 },
-  { month: 'Dec', registrations: 8, placements: 5 },
-  { month: 'Jan', registrations: 25, placements: 14 },
-  { month: 'Feb', registrations: 32, placements: 19 },
-  { month: 'Mar', registrations: 21, placements: 16 },
-];
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
@@ -45,28 +38,37 @@ export default function AdminAnalytics() {
   const [students, setStudents] = useState(0);
   const [faculty, setFaculty] = useState(0);
   const [deptData, setDeptData] = useState([]);
+  const [monthlyData, setMonthlyData] = useState([]);
 
   useEffect(() => {
     const u1 = subscribeToTotalAlumni(setAlumni);
     const u2 = subscribeToTotalStudents(setStudents);
     const u3 = subscribeToTotalFaculty(setFaculty);
-    getDepartmentStats().then(setDeptData);
-    return () => { u1(); u2(); u3(); };
+    const u4 = subscribeToLiveAnalytics((summary) => {
+      setDeptData(summary.deptData || []);
+      setMonthlyData(summary.monthlyTrends || []);
+    }, { includeConnections: true });
+    return () => { u1(); u2(); u3(); u4(); };
   }, []);
 
   const pieData = [
-    { name: 'Alumni', value: alumni || 5 },
-    { name: 'Students', value: students || 8 },
-    { name: 'Faculty', value: faculty || 2 },
-  ];
+    { name: 'Alumni', value: alumni },
+    { name: 'Students', value: students },
+    { name: 'Faculty', value: faculty },
+  ].filter((d) => d.value > 0);
 
   return (
     <AdminLayout>
       <motion.div variants={containerVariants} initial="hidden" animate="visible" className="space-y-6">
         {/* Header */}
-        <motion.div variants={itemVariants}>
-          <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Analytics</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Platform growth and engagement metrics</p>
+        <motion.div variants={itemVariants} className="flex items-center justify-between">
+          <div>
+            <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">Analytics</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Real-time platform growth and engagement metrics</p>
+          </div>
+          <span className="px-3 py-1 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-full">
+            Live Firestore Sync
+          </span>
         </motion.div>
 
         {/* Summary row */}
@@ -89,7 +91,7 @@ export default function AdminAnalytics() {
           className="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-4">
             <FaChartLine className="text-[#086490] dark:text-blue-400" size={16} />
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">Monthly Trends</h3>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">6-Month Registration &amp; Job Trends</h3>
           </div>
           <div style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -106,10 +108,10 @@ export default function AdminAnalytics() {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
                 <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
+                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area type="monotone" dataKey="registrations" name="Registrations" stroke="#086490" fill="url(#grad1)" strokeWidth={2} dot={{ r: 4, fill: '#086490' }} />
-                <Area type="monotone" dataKey="placements" name="Placements" stroke="#10b981" fill="url(#grad2)" strokeWidth={2} dot={{ r: 4, fill: '#10b981' }} />
+                <Area type="monotone" dataKey="placements" name="Approved Jobs" stroke="#10b981" fill="url(#grad2)" strokeWidth={2} dot={{ r: 4, fill: '#10b981' }} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -121,21 +123,23 @@ export default function AdminAnalytics() {
             className="lg:col-span-3 bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
             <div className="flex items-center gap-2 mb-4">
               <FaChartBar className="text-[#086490] dark:text-blue-400" size={16} />
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">Department Placements</h3>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Department Distribution &amp; Jobs</h3>
             </div>
             <div style={{ height: 200 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={deptData.length ? deptData : [
-                  { dept: 'CS', placements: 89 }, { dept: 'EE', placements: 54 },
-                  { dept: 'ME', placements: 41 }, { dept: 'CE', placements: 28 }, { dept: 'CH', placements: 19 }
-                ]}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-                  <XAxis dataKey="dept" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="placements" name="Placements" fill="#086490" radius={[6, 6, 0, 0]} maxBarSize={36} />
-                </BarChart>
-              </ResponsiveContainer>
+              {deptData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No departmental records yet.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={deptData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                    <XAxis dataKey="dept" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="alumni" name="Alumni" fill="#086490" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    <Bar dataKey="placements" name="Approved Jobs" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </motion.div>
 
@@ -143,16 +147,20 @@ export default function AdminAnalytics() {
             className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
             <h3 className="text-base font-bold text-gray-900 dark:text-white mb-4">User Split</h3>
             <div style={{ height: 200 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pieData} cx="50%" cy="50%" outerRadius={80} dataKey="value"
-                    animationBegin={100} animationDuration={800}>
-                    {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i]} />)}
-                  </Pie>
-                  <Tooltip />
-                  <Legend formatter={(v) => <span className="text-xs font-medium">{v}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {pieData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No users registered yet.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} cx="50%" cy="50%" outerRadius={80} dataKey="value"
+                      animationBegin={100} animationDuration={800}>
+                      {pieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
+                    </Pie>
+                    <Tooltip />
+                    <Legend formatter={(v) => <span className="text-xs font-medium">{v}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </motion.div>
         </div>

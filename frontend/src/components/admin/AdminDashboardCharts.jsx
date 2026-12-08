@@ -1,80 +1,88 @@
+import { useState, useEffect } from 'react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
   PieChart, Pie, Cell
 } from 'recharts';
+import { subscribeToLiveAnalytics } from '../../services/adminService';
 
-// Mock data: In a real scenario, this would be fetched from Firestore
-const departmentPlacements = [
-  { name: 'CS', placements: 89, alumni: 142 },
-  { name: 'EE', placements: 54, alumni: 98 },
-  { name: 'ME', placements: 41, alumni: 75 },
-  { name: 'CE', placements: 28, alumni: 63 },
-  { name: 'CH', placements: 19, alumni: 45 },
-];
-
-const userRoles = [
-  { name: 'Alumni', value: 423 },
-  { name: 'Student', value: 850 },
-  { name: 'Faculty', value: 56 },
-];
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
+const COLORS = ['#086490', '#0ea5e9', '#6366f1', '#10b981', '#f59e0b'];
 
 export default function AdminDashboardCharts() {
+  const [deptData, setDeptData] = useState([]);
+  const [userRoles, setUserRoles] = useState([]);
+
+  useEffect(() => {
+    const unsub = subscribeToLiveAnalytics((summary) => {
+      setDeptData(summary.deptData || []);
+      setUserRoles((summary.roleDistribution || []).filter((r) => r.value > 0));
+    }, { includeConnections: true });
+    return () => unsub();
+  }, []);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-      {/* Bar Chart: Placements by Department */}
+      {/* Bar Chart: Live Placements & Alumni by Department */}
       <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
-        <h3 className="text-lg font-bold text-text dark:text-white mb-6">Placements vs Alumni by Department</h3>
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-bold text-text dark:text-white">Placements vs Alumni by Department</h3>
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">Live</span>
+        </div>
         <div className="h-80 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart
-              data={departmentPlacements}
-              margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="name" stroke="#8884d8" />
-              <YAxis stroke="#8884d8" />
-              <Tooltip
-                contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#fff', borderRadius: '8px' }}
-                itemStyle={{ color: '#e5e7eb' }}
-              />
-              <Legend wrapperStyle={{ paddingTop: '20px' }} />
-              <Bar dataKey="placements" name="Placements" fill="#8884d8" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="alumni" name="Total Alumni" fill="#82ca9d" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          {deptData.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-sm text-gray-400">No departmental records yet.</div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={deptData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
+                <XAxis dataKey="dept" stroke="#086490" />
+                <YAxis stroke="#086490" allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#fff', borderRadius: '8px' }}
+                  itemStyle={{ color: '#e5e7eb' }}
+                />
+                <Legend wrapperStyle={{ paddingTop: '20px' }} />
+                <Bar dataKey="placements" name="Approved Jobs" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="alumni" name="Total Alumni" fill="#086490" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 
-      {/* Pie Chart: User Distribution */}
+      {/* Pie Chart: Live User Distribution */}
       <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 flex flex-col items-center">
-        <h3 className="text-lg font-bold text-text dark:text-white mb-6 w-full text-left">Platform User Distribution</h3>
+        <div className="flex items-center justify-between w-full mb-6">
+          <h3 className="text-lg font-bold text-text dark:text-white">Platform User Distribution</h3>
+          <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">Live</span>
+        </div>
         <div className="h-80 w-full flex justify-center">
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
-                data={userRoles}
-                cx="50%"
-                cy="50%"
-                labelLine={false}
-                label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                outerRadius={100}
-                fill="#8884d8"
-                dataKey="value"
-                animationDuration={1500}
-                animationEasing="ease-out"
-              >
-                {userRoles.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                ))}
-              </Pie>
-              <Tooltip 
-                 contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#fff', borderRadius: '8px' }}
-              />
-              <Legend verticalAlign="bottom" height={36} />
-            </PieChart>
-          </ResponsiveContainer>
+          {userRoles.length === 0 ? (
+            <div className="h-full flex items-center justify-center text-sm text-gray-400">No registered users yet.</div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={userRoles}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  outerRadius={100}
+                  fill="#086490"
+                  dataKey="value"
+                  animationDuration={1000}
+                >
+                  {userRoles.map((_, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#fff', borderRadius: '8px' }}
+                />
+                <Legend verticalAlign="bottom" height={36} />
+              </PieChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
     </div>

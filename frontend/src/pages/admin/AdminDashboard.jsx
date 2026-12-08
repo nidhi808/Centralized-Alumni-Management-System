@@ -7,7 +7,7 @@ import {
 } from 'recharts';
 import {
   subscribeToTotalAlumni, subscribeToTotalStudents, subscribeToTotalFaculty,
-  subscribeToPendingJobs, subscribeToEventsThisMonth, getDepartmentStats
+  subscribeToPendingJobs, subscribeToEventsThisMonth, subscribeToLiveAnalytics
 } from '../../services/adminService';
 import { FaUserGraduate, FaBriefcase, FaCalendarAlt, FaTrophy, FaMedal, FaUserFriends } from 'react-icons/fa';
 
@@ -80,14 +80,6 @@ const BADGE_CONFIG = [
   { rank: 3, icon: FaMedal, color: 'text-amber-700', bg: 'bg-amber-50 dark:bg-amber-900/20', label: 'Bronze' },
 ];
 
-const mockLeaderboard = [
-  { name: 'Raj Patel', role: 'Alumni', score: 243, dept: 'CS' },
-  { name: 'Dr. Suresh Kumar', role: 'Faculty', score: 189, dept: 'EE' },
-  { name: 'Priya Shah', role: 'Alumni', score: 156, dept: 'ME' },
-  { name: 'Amit Desai', role: 'Alumni', score: 134, dept: 'CS' },
-  { name: 'Dr. Anjali Singh', role: 'Faculty', score: 112, dept: 'CE' },
-];
-
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload && payload.length) {
     return (
@@ -109,6 +101,7 @@ export default function AdminDashboard() {
   const [pendingJobs, setPendingJobs] = useState(0);
   const [events, setEvents] = useState(0);
   const [deptData, setDeptData] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
 
   useEffect(() => {
     const u1 = subscribeToTotalAlumni(setAlumni);
@@ -116,8 +109,11 @@ export default function AdminDashboard() {
     const u3 = subscribeToTotalFaculty(setFaculty);
     const u4 = subscribeToPendingJobs(setPendingJobs);
     const u5 = subscribeToEventsThisMonth(setEvents);
-    getDepartmentStats().then(setDeptData);
-    return () => { u1(); u2(); u3(); u4(); u5(); };
+    const u6 = subscribeToLiveAnalytics((summary) => {
+      setDeptData(summary.deptData || []);
+      setLeaderboard(summary.leaderboard || []);
+    }, { includeConnections: true });
+    return () => { u1(); u2(); u3(); u4(); u5(); u6(); };
   }, []);
 
   const [clearing, setClearing] = useState(false);
@@ -156,10 +152,10 @@ export default function AdminDashboard() {
   };
 
   const pieData = [
-    { name: 'Alumni', value: alumni || 1 },
-    { name: 'Students', value: students || 1 },
-    { name: 'Faculty', value: faculty || 1 },
-  ];
+    { name: 'Alumni', value: alumni },
+    { name: 'Students', value: students },
+    { name: 'Faculty', value: faculty },
+  ].filter((d) => d.value > 0);
 
   const totalUsers = alumni + students + faculty;
 
@@ -227,22 +223,20 @@ export default function AdminDashboard() {
               <span className="px-3 py-1 bg-[#086490]/10 text-[#086490] dark:text-blue-400 text-xs font-semibold rounded-full">Live</span>
             </div>
             <div style={{ height: 240 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={deptData.length > 0 ? deptData : [
-                  { dept: 'CS', alumni: 142, placements: 89 },
-                  { dept: 'EE', alumni: 98, placements: 54 },
-                  { dept: 'ME', alumni: 75, placements: 41 },
-                  { dept: 'CE', alumni: 63, placements: 28 },
-                  { dept: 'CH', alumni: 45, placements: 19 },
-                ]} barGap={4}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-                  <XAxis dataKey="dept" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar dataKey="alumni" name="Alumni" fill="#086490" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                  <Bar dataKey="placements" name="Placements" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                </BarChart>
-              </ResponsiveContainer>
+              {deptData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No department data available yet.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={deptData} barGap={4}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                    <XAxis dataKey="dept" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
+                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Bar dataKey="alumni" name="Alumni" fill="#086490" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                    <Bar dataKey="placements" name="Approved Jobs" fill="#0ea5e9" radius={[6, 6, 0, 0]} maxBarSize={32} />
+                  </BarChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </motion.div>
 
@@ -256,25 +250,29 @@ export default function AdminDashboard() {
               <p className="text-xs text-gray-500 dark:text-gray-400">Platform breakdown</p>
             </div>
             <div style={{ height: 200 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85}
-                    paddingAngle={4} dataKey="value"
-                    animationBegin={200} animationDuration={800}
-                  >
-                    {pieData.map((_, index) => (
-                      <Cell key={index} fill={PIE_COLORS[index]} />
-                    ))}
-                  </Pie>
-                  <Tooltip formatter={(val, name) => [val, name]} />
-                  <Legend formatter={(val) => <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{val}</span>} />
-                </PieChart>
-              </ResponsiveContainer>
+              {pieData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No users registered yet.</div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} cx="50%" cy="50%" innerRadius={55} outerRadius={85}
+                      paddingAngle={4} dataKey="value"
+                      animationBegin={200} animationDuration={800}
+                    >
+                      {pieData.map((_, index) => (
+                        <Cell key={index} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(val, name) => [val, name]} />
+                    <Legend formatter={(val) => <span className="text-xs font-medium text-gray-600 dark:text-gray-300">{val}</span>} />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
             </div>
           </motion.div>
         </div>
 
-        {/* Leaderboard */}
+        {/* Live Leaderboard */}
         <motion.div
           variants={itemVariants}
           className="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm"
@@ -282,15 +280,18 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h3 className="text-base font-bold text-gray-900 dark:text-white">🏆 Top Performers</h3>
-              <p className="text-xs text-gray-500 dark:text-gray-400">Most active Alumni &amp; Faculty</p>
+              <p className="text-xs text-gray-500 dark:text-gray-400">Most active verified Alumni &amp; Faculty (computed live)</p>
             </div>
+            <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-full">Live</span>
           </div>
           <div className="space-y-2">
-            {mockLeaderboard.map((person, idx) => {
+            {leaderboard.length === 0 ? (
+              <p className="text-sm text-gray-400 py-4 text-center">No Alumni or Faculty contributors registered yet.</p>
+            ) : leaderboard.map((person, idx) => {
               const cfg = BADGE_CONFIG[idx] || { color: 'text-gray-400', bg: 'bg-gray-50 dark:bg-gray-700/20' };
               return (
                 <motion.div
-                  key={person.name}
+                  key={person.id || person.name}
                   variants={itemVariants}
                   whileHover={{ x: 4 }}
                   className="flex items-center gap-3 p-3 rounded-xl hover:bg-[#f0f7ff] dark:hover:bg-gray-700/30 transition-colors cursor-default"
@@ -307,7 +308,7 @@ export default function AdminDashboard() {
                   </div>
                   <div className="text-right">
                     <p className="text-sm font-bold text-[#086490] dark:text-blue-400">{person.score}</p>
-                    <p className="text-[10px] text-gray-400">points</p>
+                    <p className="text-[10px] text-gray-400">activity pts</p>
                   </div>
                 </motion.div>
               );
