@@ -39,17 +39,35 @@ export default function AdminAnalytics() {
   const [faculty, setFaculty] = useState(0);
   const [deptData, setDeptData] = useState([]);
   const [monthlyData, setMonthlyData] = useState([]);
+  const [ready, setReady] = useState({ users: false, jobs: false });
+  const [errors, setErrors] = useState({ users: null, jobs: null });
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     const u1 = subscribeToTotalAlumni(setAlumni);
     const u2 = subscribeToTotalStudents(setStudents);
     const u3 = subscribeToTotalFaculty(setFaculty);
-    const u4 = subscribeToLiveAnalytics((summary) => {
-      setDeptData(summary.deptData || []);
-      setMonthlyData(summary.monthlyTrends || []);
-    }, { includeConnections: true });
+    const u4 = subscribeToLiveAnalytics(
+      (summary) => {
+        setDeptData(summary.deptData || []);
+        setMonthlyData(summary.monthlyTrends || []);
+        setReady(summary.ready || { users: false, jobs: false });
+        setErrors(summary.errors || { users: null, jobs: null });
+      },
+      { includeEvents: false, includeConnections: false }
+    );
     return () => { u1(); u2(); u3(); u4(); };
-  }, []);
+  }, [retryToken]);
+
+  const handleRetry = () => {
+    setReady({ users: false, jobs: false });
+    setErrors({ users: null, jobs: null });
+    setRetryToken((prev) => prev + 1);
+  };
+
+  const analyticsError = errors.users || errors.jobs;
+  const analyticsReady = ready.users && ready.jobs;
+  const hasDeptData = deptData.some((d) => d.alumni > 0 || d.placements > 0);
 
   const pieData = [
     { name: 'Alumni', value: alumni },
@@ -91,29 +109,38 @@ export default function AdminAnalytics() {
           className="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
           <div className="flex items-center gap-2 mb-4">
             <FaChartLine className="text-[#086490] dark:text-blue-400" size={16} />
-            <h3 className="text-base font-bold text-gray-900 dark:text-white">6-Month Registration &amp; Job Trends</h3>
+            <h3 className="text-base font-bold text-gray-900 dark:text-white">6-Month Registration &amp; Approved Job Trends</h3>
           </div>
           <div style={{ height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={monthlyData}>
-                <defs>
-                  <linearGradient id="grad1" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#086490" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#086490" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="grad2" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
-                <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
-                <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
-                <Tooltip content={<CustomTooltip />} />
-                <Area type="monotone" dataKey="registrations" name="Registrations" stroke="#086490" fill="url(#grad1)" strokeWidth={2} dot={{ r: 4, fill: '#086490' }} />
-                <Area type="monotone" dataKey="placements" name="Approved Jobs" stroke="#10b981" fill="url(#grad2)" strokeWidth={2} dot={{ r: 4, fill: '#10b981' }} />
-              </AreaChart>
-            </ResponsiveContainer>
+            {analyticsError ? (
+              <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                <p className="text-sm text-rose-500 font-medium">Trends unavailable ({analyticsError}).</p>
+                <button onClick={handleRetry} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+              </div>
+            ) : !analyticsReady ? (
+              <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading trend data...</div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={monthlyData}>
+                  <defs>
+                    <linearGradient id="grad1" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#086490" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#086490" stopOpacity={0} />
+                    </linearGradient>
+                    <linearGradient id="grad2" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.3} />
+                      <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" vertical={false} />
+                  <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} />
+                  <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#6b7280' }} allowDecimals={false} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Area type="monotone" dataKey="registrations" name="Registrations" stroke="#086490" fill="url(#grad1)" strokeWidth={2} dot={{ r: 4, fill: '#086490' }} />
+                  <Area type="monotone" dataKey="placements" name="Approved Jobs" stroke="#10b981" fill="url(#grad2)" strokeWidth={2} dot={{ r: 4, fill: '#10b981' }} />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </motion.div>
 
@@ -123,10 +150,17 @@ export default function AdminAnalytics() {
             className="lg:col-span-3 bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
             <div className="flex items-center gap-2 mb-4">
               <FaChartBar className="text-[#086490] dark:text-blue-400" size={16} />
-              <h3 className="text-base font-bold text-gray-900 dark:text-white">Department Distribution &amp; Jobs</h3>
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">Approved Jobs vs Alumni by Department</h3>
             </div>
             <div style={{ height: 200 }}>
-              {deptData.length === 0 ? (
+              {analyticsError ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-sm text-rose-500 font-medium">Department chart unavailable ({analyticsError}).</p>
+                  <button onClick={handleRetry} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+                </div>
+              ) : !analyticsReady ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading department metrics...</div>
+              ) : !hasDeptData ? (
                 <div className="h-full flex items-center justify-center text-sm text-gray-400">No departmental records yet.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
@@ -147,8 +181,15 @@ export default function AdminAnalytics() {
             className="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm">
             <h3 className="text-base font-bold text-gray-900 dark:text-white mb-4">User Split</h3>
             <div style={{ height: 200 }}>
-              {pieData.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-gray-400">No users registered yet.</div>
+              {errors.users ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-sm text-rose-500 font-medium">User split unavailable ({errors.users}).</p>
+                  <button onClick={handleRetry} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+                </div>
+              ) : !ready.users ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading user split...</div>
+              ) : pieData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No registered users yet.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>

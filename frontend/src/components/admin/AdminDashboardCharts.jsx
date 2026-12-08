@@ -10,25 +10,55 @@ const COLORS = ['#086490', '#0ea5e9', '#6366f1', '#10b981', '#f59e0b'];
 export default function AdminDashboardCharts() {
   const [deptData, setDeptData] = useState([]);
   const [userRoles, setUserRoles] = useState([]);
+  const [ready, setReady] = useState({ users: false, jobs: false });
+  const [errors, setErrors] = useState({ users: null, jobs: null });
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
-    const unsub = subscribeToLiveAnalytics((summary) => {
-      setDeptData(summary.deptData || []);
-      setUserRoles((summary.roleDistribution || []).filter((r) => r.value > 0));
-    }, { includeConnections: true });
+    const unsub = subscribeToLiveAnalytics(
+      (summary) => {
+        setDeptData(summary.deptData || []);
+        setUserRoles((summary.roleDistribution || []).filter((r) => r.value > 0));
+        setReady(summary.ready || { users: false, jobs: false });
+        setErrors(summary.errors || { users: null, jobs: null });
+      },
+      { includeEvents: false, includeConnections: false }
+    );
     return () => unsub();
-  }, []);
+  }, [retryToken]);
+
+  const handleRetry = () => {
+    setReady({ users: false, jobs: false });
+    setErrors({ users: null, jobs: null });
+    setRetryToken((prev) => prev + 1);
+  };
+
+  const deptError = errors.users || errors.jobs;
+  const deptReady = ready.users && ready.jobs;
+  const hasDeptData = deptData.some((d) => d.alumni > 0 || d.placements > 0);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-      {/* Bar Chart: Live Placements & Alumni by Department */}
+      {/* Bar Chart: Live Approved Jobs vs Alumni by Department */}
       <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
         <div className="flex items-center justify-between mb-6">
-          <h3 className="text-lg font-bold text-text dark:text-white">Placements vs Alumni by Department</h3>
+          <h3 className="text-lg font-bold text-text dark:text-white">Approved Jobs vs Alumni by Department</h3>
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">Live</span>
         </div>
         <div className="h-80 w-full">
-          {deptData.length === 0 ? (
+          {deptError ? (
+            <div className="h-full flex flex-col items-center justify-center gap-3 text-center px-4">
+              <p className="text-sm text-rose-500 font-medium">Department metrics unavailable ({deptError}).</p>
+              <button
+                onClick={handleRetry}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#086490] text-white hover:bg-[#065478]"
+              >
+                Retry
+              </button>
+            </div>
+          ) : !deptReady ? (
+            <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading department metrics...</div>
+          ) : !hasDeptData ? (
             <div className="h-full flex items-center justify-center text-sm text-gray-400">No departmental records yet.</div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
@@ -56,7 +86,19 @@ export default function AdminDashboardCharts() {
           <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400">Live</span>
         </div>
         <div className="h-80 w-full flex justify-center">
-          {userRoles.length === 0 ? (
+          {errors.users ? (
+            <div className="h-full flex flex-col items-center justify-center gap-3 text-center px-4">
+              <p className="text-sm text-rose-500 font-medium">User distribution unavailable ({errors.users}).</p>
+              <button
+                onClick={handleRetry}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#086490] text-white hover:bg-[#065478]"
+              >
+                Retry
+              </button>
+            </div>
+          ) : !ready.users ? (
+            <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading user distribution...</div>
+          ) : userRoles.length === 0 ? (
             <div className="h-full flex items-center justify-center text-sm text-gray-400">No registered users yet.</div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">

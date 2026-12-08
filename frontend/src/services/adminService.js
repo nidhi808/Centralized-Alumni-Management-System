@@ -292,7 +292,12 @@ function buildAnalyticsFromSnapshots(usersList, jobsList, eventsList, connsList 
   });
 
   const deptData = Object.values(deptMap).filter(
-    (d) => ['CS', 'IT', 'EXTC', 'ME'].includes(d.dept) || d.alumni > 0 || d.students > 0 || d.placements > 0
+    (d) =>
+      ['CS', 'IT', 'EXTC', 'ME'].includes(d.dept) ||
+      d.alumni > 0 ||
+      d.students > 0 ||
+      d.faculty > 0 ||
+      d.placements > 0
   );
 
   const roleDistribution = [
@@ -335,57 +340,121 @@ function buildAnalyticsFromSnapshots(usersList, jobsList, eventsList, connsList 
 
 export async function getDepartmentStats() {
   try {
-    const [usersSnap, jobsSnap, eventsSnap] = await Promise.all([
+    const [usersSnap, jobsSnap] = await Promise.all([
       getDocs(collection(db, 'users')),
       getDocs(collection(db, 'jobs')),
-      getDocs(collection(db, 'events')),
     ]);
     const users = usersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
     const jobs = jobsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    const events = eventsSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    return buildAnalyticsFromSnapshots(users, jobs, events).deptData;
+    return buildAnalyticsFromSnapshots(users, jobs, []).deptData;
   } catch (err) {
     console.warn('Department stats query skipped:', err.message);
     return [];
   }
 }
 
-export function subscribeToLiveAnalytics(callback, { includeConnections = false } = {}) {
+export function subscribeToLiveAnalytics(
+  callback,
+  { includeEvents = true, includeConnections = false } = {}
+) {
   let users = [];
   let jobs = [];
   let events = [];
   let conns = [];
 
+  const ready = {
+    users: false,
+    jobs: false,
+    events: !includeEvents,
+    connections: !includeConnections,
+  };
+
+  const errors = {
+    users: null,
+    jobs: null,
+    events: null,
+    connections: null,
+  };
+
   const emit = () => {
-    callback(buildAnalyticsFromSnapshots(users, jobs, events, conns));
+    const summary = buildAnalyticsFromSnapshots(users, jobs, events, conns);
+    callback({
+      ...summary,
+      ready: { ...ready },
+      errors: { ...errors },
+    });
   };
 
   const unsubs = [];
   unsubs.push(
-    onSnapshot(collection(db, 'users'), (snap) => {
-      users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      emit();
-    }, () => {})
+    onSnapshot(
+      collection(db, 'users'),
+      (snap) => {
+        users = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        ready.users = true;
+        errors.users = null;
+        emit();
+      },
+      (err) => {
+        console.error('[Analytics] users listener failed:', err.message);
+        errors.users = err.message || 'Failed to read users metrics.';
+        emit();
+      }
+    )
   );
+
   unsubs.push(
-    onSnapshot(collection(db, 'jobs'), (snap) => {
-      jobs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      emit();
-    }, () => {})
+    onSnapshot(
+      collection(db, 'jobs'),
+      (snap) => {
+        jobs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        ready.jobs = true;
+        errors.jobs = null;
+        emit();
+      },
+      (err) => {
+        console.error('[Analytics] jobs listener failed:', err.message);
+        errors.jobs = err.message || 'Failed to read jobs metrics.';
+        emit();
+      }
+    )
   );
-  unsubs.push(
-    onSnapshot(collection(db, 'events'), (snap) => {
-      events = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      emit();
-    }, () => {})
-  );
+
+  if (includeEvents) {
+    unsubs.push(
+      onSnapshot(
+        collection(db, 'events'),
+        (snap) => {
+          events = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          ready.events = true;
+          errors.events = null;
+          emit();
+        },
+        (err) => {
+          console.error('[Analytics] events listener failed:', err.message);
+          errors.events = err.message || 'Failed to read events metrics.';
+          emit();
+        }
+      )
+    );
+  }
 
   if (includeConnections) {
     unsubs.push(
-      onSnapshot(collection(db, 'connections'), (snap) => {
-        conns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        emit();
-      }, () => {})
+      onSnapshot(
+        collection(db, 'connections'),
+        (snap) => {
+          conns = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          ready.connections = true;
+          errors.connections = null;
+          emit();
+        },
+        (err) => {
+          console.error('[Analytics] connections listener failed:', err.message);
+          errors.connections = err.message || 'Failed to read connections metrics.';
+          emit();
+        }
+      )
     );
   }
 

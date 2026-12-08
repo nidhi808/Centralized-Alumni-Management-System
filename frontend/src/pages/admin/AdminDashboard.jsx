@@ -102,6 +102,9 @@ export default function AdminDashboard() {
   const [events, setEvents] = useState(0);
   const [deptData, setDeptData] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
+  const [analyticsReady, setAnalyticsReady] = useState({ users: false, jobs: false, events: false, connections: false });
+  const [analyticsErrors, setAnalyticsErrors] = useState({ users: null, jobs: null, events: null, connections: null });
+  const [retryToken, setRetryToken] = useState(0);
 
   useEffect(() => {
     const u1 = subscribeToTotalAlumni(setAlumni);
@@ -112,9 +115,21 @@ export default function AdminDashboard() {
     const u6 = subscribeToLiveAnalytics((summary) => {
       setDeptData(summary.deptData || []);
       setLeaderboard(summary.leaderboard || []);
-    }, { includeConnections: true });
+      setAnalyticsReady(summary.ready || {});
+      setAnalyticsErrors(summary.errors || {});
+    }, { includeEvents: true, includeConnections: true });
     return () => { u1(); u2(); u3(); u4(); u5(); u6(); };
-  }, []);
+  }, [retryToken]);
+
+  const handleRetryAnalytics = () => {
+    setAnalyticsReady({ users: false, jobs: false, events: false, connections: false });
+    setAnalyticsErrors({ users: null, jobs: null, events: null, connections: null });
+    setRetryToken((prev) => prev + 1);
+  };
+
+  const deptError = analyticsErrors.users || analyticsErrors.jobs;
+  const deptReady = analyticsReady.users && analyticsReady.jobs;
+  const hasDeptData = deptData.some((d) => d.alumni > 0 || d.placements > 0);
 
   const [clearing, setClearing] = useState(false);
 
@@ -217,14 +232,21 @@ export default function AdminDashboard() {
           >
             <div className="flex items-center justify-between mb-4">
               <div>
-                <h3 className="text-base font-bold text-gray-900 dark:text-white">Department Performance</h3>
-                <p className="text-xs text-gray-500 dark:text-gray-400">Alumni & job placements by department</p>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Approved Jobs vs Alumni by Department</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Alumni &amp; approved job postings by department</p>
               </div>
               <span className="px-3 py-1 bg-[#086490]/10 text-[#086490] dark:text-blue-400 text-xs font-semibold rounded-full">Live</span>
             </div>
             <div style={{ height: 240 }}>
-              {deptData.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-gray-400">No department data available yet.</div>
+              {deptError ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-sm text-rose-500 font-medium">Department chart unavailable ({deptError}).</p>
+                  <button onClick={handleRetryAnalytics} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+                </div>
+              ) : !deptReady ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading department metrics...</div>
+              ) : !hasDeptData ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No departmental records yet.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={deptData} barGap={4}>
@@ -250,8 +272,15 @@ export default function AdminDashboard() {
               <p className="text-xs text-gray-500 dark:text-gray-400">Platform breakdown</p>
             </div>
             <div style={{ height: 200 }}>
-              {pieData.length === 0 ? (
-                <div className="h-full flex items-center justify-center text-sm text-gray-400">No users registered yet.</div>
+              {analyticsErrors.users ? (
+                <div className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                  <p className="text-sm text-rose-500 font-medium">Distribution unavailable.</p>
+                  <button onClick={handleRetryAnalytics} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+                </div>
+              ) : !analyticsReady.users ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">Loading distribution...</div>
+              ) : pieData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-sm text-gray-400">No registered users yet.</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -285,7 +314,14 @@ export default function AdminDashboard() {
             <span className="px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold rounded-full">Live</span>
           </div>
           <div className="space-y-2">
-            {leaderboard.length === 0 ? (
+            {analyticsErrors.users ? (
+              <div className="py-4 text-center space-y-2">
+                <p className="text-sm text-rose-500 font-medium">Leaderboard unavailable ({analyticsErrors.users}).</p>
+                <button onClick={handleRetryAnalytics} className="px-3 py-1 text-xs font-semibold rounded-lg bg-[#086490] text-white">Retry</button>
+              </div>
+            ) : !analyticsReady.users ? (
+              <p className="text-sm text-gray-400 py-4 text-center">Loading contributors...</p>
+            ) : leaderboard.length === 0 ? (
               <p className="text-sm text-gray-400 py-4 text-center">No Alumni or Faculty contributors registered yet.</p>
             ) : leaderboard.map((person, idx) => {
               const cfg = BADGE_CONFIG[idx] || { color: 'text-gray-400', bg: 'bg-gray-50 dark:bg-gray-700/20' };
