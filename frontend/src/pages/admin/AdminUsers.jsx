@@ -7,6 +7,7 @@ import {
   FaEye, FaTrash, FaBan, FaCheck, FaSpinner, FaCheckCircle, FaExclamationCircle
 } from 'react-icons/fa';
 import { useAuth } from '../../context/AuthContext';
+import { API_BASE_URL, safeExternalUrl } from '../../config/api';
 
 const TABS = [
   { key: 'alumni', label: 'Alumni', icon: FaUserGraduate, color: 'from-[#086490] to-[#0ea5e9]' },
@@ -134,17 +135,17 @@ function ProfileModal({ user, onClose, onApprove, onDelete, isApproving }) {
 
           <div className="pt-2 flex flex-wrap justify-center gap-3">
             {user.linkedin && (
-              <a href={user.linkedin.startsWith('http') ? user.linkedin : `https://${user.linkedin}`} target="_blank" rel="noreferrer" className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline">
+              <a href={safeExternalUrl(user.linkedin)} target="_blank" rel="noreferrer" className="text-xs text-blue-600 dark:text-blue-400 font-bold hover:underline">
                 🔗 LinkedIn
               </a>
             )}
             {user.github && (
-              <a href={user.github.startsWith('http') ? user.github : `https://${user.github}`} target="_blank" rel="noreferrer" className="text-xs text-gray-800 dark:text-gray-200 font-bold hover:underline">
+              <a href={safeExternalUrl(user.github)} target="_blank" rel="noreferrer" className="text-xs text-gray-800 dark:text-gray-200 font-bold hover:underline">
                 💻 GitHub
               </a>
             )}
             {user.website && (
-              <a href={user.website.startsWith('http') ? user.website : `https://${user.website}`} target="_blank" rel="noreferrer" className="text-xs text-teal-600 dark:text-teal-400 font-bold hover:underline">
+              <a href={safeExternalUrl(user.website)} target="_blank" rel="noreferrer" className="text-xs text-teal-600 dark:text-teal-400 font-bold hover:underline">
                 🌐 Portfolio / Website
               </a>
             )}
@@ -152,7 +153,7 @@ function ProfileModal({ user, onClose, onApprove, onDelete, isApproving }) {
 
           {user.idCardUrl && (
             <div className="pt-2 flex justify-center">
-              <a href={user.idCardUrl} target="_blank" rel="noreferrer" className="text-sm bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-4 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">
+              <a href={safeExternalUrl(user.idCardUrl)} target="_blank" rel="noreferrer" className="text-sm bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-4 py-2 rounded-xl font-bold flex items-center gap-2 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">
                 <FaEye /> View College ID
               </a>
             </div>
@@ -228,7 +229,22 @@ export default function AdminUsers() {
       return;
     }
     try {
+      // 1. Delete from Firestore first so live listeners update immediately
       await deleteUser(u.id);
+
+      // 2. Synchronize deletion to Firebase Auth via secured backend endpoint (VULN-07 fix)
+      if (currentUser) {
+        const token = await currentUser.getIdToken().catch(() => '');
+        fetch(`${API_BASE_URL}/api/admin/delete-user`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({ userId: u.id })
+        }).catch(() => {});
+      }
+
       if (selectedUser?.id === u.id) setSelectedUser(null);
       setToast({ message: `🗑️ User ${u.name || u.email} deleted successfully.`, type: 'success' });
     } catch (e) {
@@ -255,7 +271,7 @@ export default function AdminUsers() {
       // 2. Background email trigger (non-blocking)
       const token = currentUser ? await currentUser.getIdToken().catch(() => '') : '';
       const endpoint = u.role === 'student' ? 'approve-student' : u.role === 'alumni' ? 'approve-alumni' : 'approve-faculty';
-      fetch(`http://localhost:5000/api/admin/${endpoint}`, {
+      fetch(`${API_BASE_URL}/api/admin/${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

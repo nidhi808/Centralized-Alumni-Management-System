@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { FaLinkedinIn } from 'react-icons/fa';
 import { FiAward } from 'react-icons/fi';
 import { getTopAlumni } from '../services/firestore';
+import { safeExternalUrl } from '../config/api';
 
 export default function TopAlumni() {
     const [topAlumni, setTopAlumni] = useState([]);
@@ -54,7 +55,7 @@ export default function TopAlumni() {
                             <p className="text-sm font-semibold text-primary dark:text-blue-400 mt-1">{person.company}</p>
 
                             <a
-                                href={person.linkedIn}
+                                href={safeExternalUrl(person.linkedIn)}
                                 target="_blank"
                                 rel="noreferrer"
                                 className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-primary dark:text-blue-400 bg-primary/5 dark:bg-blue-500/10 hover:bg-primary hover:text-white dark:hover:bg-blue-500 dark:hover:text-white transition-all duration-300"

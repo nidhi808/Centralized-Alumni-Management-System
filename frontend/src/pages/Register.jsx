@@ -11,6 +11,7 @@ import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { doc, updateDoc, setDoc } from 'firebase/firestore';
 import { storage, db } from '../firebase';
 import { updateProfile } from 'firebase/auth';
+import { API_BASE_URL } from '../config/api';
 
 const DEPARTMENTS = [
   'Computer Engineering',
@@ -116,12 +117,13 @@ export default function Register() {
   const [otpSent, setOtpSent] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [verificationToken, setVerificationToken] = useState('');
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [otpMessage, setOtpMessage] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
 
-  const { currentUser, userRole, userStatus, loading: authLoading, signup } = useAuth();
+  const { currentUser, userRole, userStatus, loading: authLoading, signup, login } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -165,13 +167,13 @@ export default function Register() {
     setOtpCode('');
 
     try {
-      const res = await fetch('http://localhost:5000/api/auth/send-otp', {
+      const res = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim() })
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to send OTP code');
+      if (!res.ok) throw new Error(data.error || data.message || 'Failed to send OTP code');
 
       setOtpSent(true);
       setOtpMessage('✉️ Verification code sent! Please check your email inbox.');
@@ -191,17 +193,20 @@ export default function Register() {
     setVerifyingOtp(true);
 
     try {
-      const res = await fetch('http://localhost:5000/api/auth/verify-otp', {
+      const res = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), otp: otpCode.trim() })
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || 'Invalid verification code');
+        throw new Error(data.error || data.message || 'Invalid verification code');
       }
 
       setIsEmailVerified(true);
+      if (data.verificationToken) {
+        setVerificationToken(data.verificationToken);
+      }
       setOtpMessage('✅ Email successfully verified!');
     } catch (err) {
       setError(err.message || 'Invalid verification code');
@@ -286,8 +291,34 @@ export default function Register() {
         };
       }
 
-      // 1. Create the user in Auth & Firestore
-      const user = await signup(email, password, role, additionalData);
+      // 1. Validate OTP proof with backend and create account securely
+      let user = null;
+      if (verificationToken) {
+        const regRes = await fetch(`${API_BASE_URL}/api/auth/register`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: email.trim(),
+            password,
+            role,
+            verificationToken,
+            additionalData
+          })
+        });
+        const regData = await regRes.json();
+        if (!regRes.ok) {
+          throw new Error(regData.error || regData.message || 'Server verification failed during registration.');
+        }
+
+        if (regData.mode === 'server_provisioned') {
+          const cred = await login(email.trim(), password);
+          user = cred.user;
+        }
+      }
+
+      if (!user) {
+        user = await signup(email.trim(), password, role, additionalData);
+      }
 
       // 2. If photo was selected, update Auth Profile
       if (photoBase64) {

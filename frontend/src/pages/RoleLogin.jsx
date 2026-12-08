@@ -6,6 +6,7 @@ import { sendPasswordResetEmail } from 'firebase/auth';
 import { auth } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import ThemeToggle from '../components/ThemeToggle';
+import { API_BASE_URL } from '../config/api';
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_MINUTES = 30;
@@ -100,9 +101,9 @@ export default function RoleLogin() {
     const [forgotLoading, setForgotLoading] = useState(false);
     const [forgotMessage, setForgotMessage] = useState({ type: '', text: '' });
 
-    // Lockout countdown timer listener
+    // Lockout countdown timer listener + Server Lockout Sync (VULN-04 mitigation)
     useEffect(() => {
-        const checkLockout = () => {
+        const syncLocalLockout = () => {
             const { lockoutKey, attemptsKey } = getStorageKeys(email);
             const storedLockout = localStorage.getItem(lockoutKey);
             const storedAttempts = parseInt(localStorage.getItem(attemptsKey) || '0', 10);
@@ -115,7 +116,6 @@ export default function RoleLogin() {
                     setIsLocked(true);
                     setLockRemainingSec(remaining);
                 } else {
-                    // Lockout period expired
                     localStorage.removeItem(lockoutKey);
                     localStorage.removeItem(attemptsKey);
                     setIsLocked(false);
@@ -128,9 +128,40 @@ export default function RoleLogin() {
             }
         };
 
-        checkLockout();
-        const timer = setInterval(checkLockout, 1000);
-        return () => clearInterval(timer);
+        const checkServerLockout = async () => {
+            if (!email || !email.includes('@')) return;
+            try {
+                const res = await fetch(`${API_BASE_URL}/api/auth/login-status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email.trim().toLowerCase() })
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const { lockoutKey, attemptsKey } = getStorageKeys(email);
+                if (data.isLocked && data.remainingSeconds > 0) {
+                    const expiry = Date.now() + data.remainingSeconds * 1000;
+                    localStorage.setItem(lockoutKey, expiry.toString());
+                    localStorage.setItem(attemptsKey, MAX_LOGIN_ATTEMPTS.toString());
+                    setIsLocked(true);
+                    setLockRemainingSec(data.remainingSeconds);
+                    setFailedAttempts(MAX_LOGIN_ATTEMPTS);
+                } else if (typeof data.attempts === 'number' && data.attempts > 0) {
+                    localStorage.setItem(attemptsKey, data.attempts.toString());
+                    setFailedAttempts(data.attempts);
+                }
+            } catch {
+                // Backend unreachable: local lockout guard remains active
+            }
+        };
+
+        syncLocalLockout();
+        const debouncedServerCheck = setTimeout(checkServerLockout, 350);
+        const timer = setInterval(syncLocalLockout, 1000);
+        return () => {
+            clearTimeout(debouncedServerCheck);
+            clearInterval(timer);
+        };
     }, [email]);
 
     useEffect(() => {
@@ -151,15 +182,44 @@ export default function RoleLogin() {
             return;
         }
 
+        // Pre-check authoritative backend lockout before querying Firebase Auth
+        try {
+            const statusRes = await fetch(`${API_BASE_URL}/api/auth/login-status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email.trim().toLowerCase() })
+            });
+            if (statusRes.ok) {
+                const statusData = await statusRes.json();
+                if (statusData.isLocked && statusData.remainingSeconds > 0) {
+                    const lockExpiry = Date.now() + statusData.remainingSeconds * 1000;
+                    localStorage.setItem(lockoutKey, lockExpiry.toString());
+                    localStorage.setItem(attemptsKey, MAX_LOGIN_ATTEMPTS.toString());
+                    setIsLocked(true);
+                    setLockRemainingSec(statusData.remainingSeconds);
+                    setFailedAttempts(MAX_LOGIN_ATTEMPTS);
+                    setError(`Security Lockout Active: Please wait ${formatLockoutTime(statusData.remainingSeconds)} before attempting to sign in.`);
+                    return;
+                }
+            }
+        } catch {
+            // Backend offline fallback continues to client lockout check
+        }
+
         try {
             setError('');
             setLoading(true);
             await login(email, password);
 
-            // Login successful: Clear all lockout records
+            // Login successful: Clear both local and server lockout records
             localStorage.removeItem(lockoutKey);
             localStorage.removeItem(attemptsKey);
             setFailedAttempts(0);
+            fetch(`${API_BASE_URL}/api/auth/clear-login-failures`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email.trim().toLowerCase() })
+            }).catch(() => {});
 
             if (role === 'student') navigate('/student/dashboard');
             else if (role === 'faculty') navigate('/faculty/dashboard');
@@ -178,7 +238,6 @@ export default function RoleLogin() {
             const isTooManyRequests = err.code === 'auth/too-many-requests' || err.message?.includes('too-many-requests');
 
             if (isTooManyRequests) {
-                // Trigger immediate 30-min lockout
                 const lockExpiry = Date.now() + LOCKOUT_DURATION_MS;
                 localStorage.setItem(lockoutKey, lockExpiry.toString());
                 localStorage.setItem(attemptsKey, MAX_LOGIN_ATTEMPTS.toString());
@@ -187,15 +246,34 @@ export default function RoleLogin() {
                 setFailedAttempts(MAX_LOGIN_ATTEMPTS);
                 setError('Account temporarily suspended for 30 minutes due to multiple failed authentication attempts.');
             } else if (isAuthFail) {
-                const updatedCount = failedAttempts + 1;
+                let updatedCount = failedAttempts + 1;
+                let serverLocked = false;
+                let remainingSeconds = LOCKOUT_MINUTES * 60;
+
+                try {
+                    const failRes = await fetch(`${API_BASE_URL}/api/auth/record-login-failure`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email.trim().toLowerCase() })
+                    });
+                    if (failRes.ok) {
+                        const failData = await failRes.json();
+                        updatedCount = failData.attempts ?? updatedCount;
+                        serverLocked = !!failData.isLocked;
+                        if (failData.remainingSeconds) remainingSeconds = failData.remainingSeconds;
+                    }
+                } catch {
+                    // Use client calculation when backend offline
+                }
+
                 setFailedAttempts(updatedCount);
                 localStorage.setItem(attemptsKey, updatedCount.toString());
 
-                if (updatedCount >= MAX_LOGIN_ATTEMPTS) {
-                    const lockExpiry = Date.now() + LOCKOUT_DURATION_MS;
+                if (serverLocked || updatedCount >= MAX_LOGIN_ATTEMPTS) {
+                    const lockExpiry = Date.now() + remainingSeconds * 1000;
                     localStorage.setItem(lockoutKey, lockExpiry.toString());
                     setIsLocked(true);
-                    setLockRemainingSec(LOCKOUT_MINUTES * 60);
+                    setLockRemainingSec(remainingSeconds);
                     setError(`Security Lockout: 5 consecutive failed attempts detected (DigiLocker protocol). Account suspended for 30 minutes.`);
                 } else {
                     const remaining = MAX_LOGIN_ATTEMPTS - updatedCount;
@@ -255,11 +333,17 @@ export default function RoleLogin() {
             await sendPasswordResetEmail(auth, forgotEmail.trim().toLowerCase());
 
             // Clear lockout since user is verifying via their authorized email channel
-            const { lockoutKey, attemptsKey } = getStorageKeys(forgotEmail);
+            const cleanForgotEmail = forgotEmail.trim().toLowerCase();
+            const { lockoutKey, attemptsKey } = getStorageKeys(cleanForgotEmail);
             localStorage.removeItem(lockoutKey);
             localStorage.removeItem(attemptsKey);
             setIsLocked(false);
             setFailedAttempts(0);
+            fetch(`${API_BASE_URL}/api/auth/clear-login-failures`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: cleanForgotEmail })
+            }).catch(() => {});
 
             setForgotMessage({
                 type: 'success',

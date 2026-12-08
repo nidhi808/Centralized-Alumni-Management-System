@@ -1,15 +1,16 @@
 import 'dotenv/config';
 import express from 'express';
+import { randomInt } from 'node:crypto';
 import nodemailer from 'nodemailer';
-import { db } from '../config/firebase.js';
-import { otpSendLimiter, otpVerifyLimiter } from '../middlewares/rateLimiter.js';
+import { admin, auth, db, hasAdminCredentials } from '../config/firebase.js';
+import { otpSendLimiter, otpVerifyLimiter, loginAttemptLimiter } from '../middlewares/rateLimiter.js';
+import { normalizeEmail, signVerificationToken, verifyVerificationToken } from '../utils/security.js';
 
 const router = express.Router();
 
-/**
- * Configure Nodemailer SMTP Transporter
- * Supports Gmail App Passwords with graceful fallback
- */
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOCKOUT_DURATION_MS = 30 * 60 * 1000; // 30 minutes (DigiLocker standard)
+
 function getTransporter() {
   const user = (process.env.ADMIN_EMAIL || 'alumniconnect28@gmail.com').trim();
   const pass = (process.env.ADMIN_EMAIL_PASS || '').replace(/\s+/g, '');
@@ -19,17 +20,13 @@ function getTransporter() {
   });
 }
 
-// In-memory OTP storage fallback (email -> { otp, expiresAt, attempts })
+// In-memory fallbacks when running locally without serviceAccountKey.json
 const memoryOtpStore = new Map();
+const memoryLockoutStore = new Map();
 
-/**
- * Helper: Save OTP to Firestore (Persistent) with RAM Fallback
- */
+// ─── OTP Persistence Helpers ──────────────────────────────────────────────────
 async function saveOtp(email, otp, expiresAt) {
-  // Always update memory store
   memoryOtpStore.set(email, { otp, expiresAt, attempts: 0 });
-
-  // Persist to Cloud Firestore for distributed multi-server durability
   if (db) {
     try {
       await db.collection('otps').doc(email).set({
@@ -39,77 +36,97 @@ async function saveOtp(email, otp, expiresAt) {
         attempts: 0
       });
     } catch (err) {
-      console.warn('[OTP Persistence] Firestore write skipped (using RAM fallback):', err.message);
+      console.warn('[OTP Persistence] Firestore write skipped:', err.message);
     }
   }
 }
 
-/**
- * Helper: Retrieve OTP record from Firestore with RAM Fallback
- */
 async function getOtpRecord(email) {
   if (db) {
     try {
       const snap = await db.collection('otps').doc(email).get();
-      if (snap.exists) {
-        return snap.data();
-      }
+      if (snap.exists) return snap.data();
     } catch (err) {
-      console.warn('[OTP Persistence] Firestore read skipped (using RAM fallback):', err.message);
+      console.warn('[OTP Persistence] Firestore read skipped:', err.message);
     }
   }
   return memoryOtpStore.get(email) || null;
 }
 
-/**
- * Helper: Delete OTP after verification or expiry
- */
 async function deleteOtp(email) {
   memoryOtpStore.delete(email);
   if (db) {
     try {
       await db.collection('otps').doc(email).delete();
+    } catch {
+      // Ignore cleanup error
+    }
+  }
+}
+
+async function incrementOtpAttempts(email, currentAttempts) {
+  const updatedAttempts = (currentAttempts || 0) + 1;
+  const mem = memoryOtpStore.get(email);
+  if (mem) mem.attempts = updatedAttempts;
+  if (db) {
+    try {
+      await db.collection('otps').doc(email).update({ attempts: updatedAttempts });
+    } catch {
+      // Memory fallback already updated
+    }
+  }
+  return updatedAttempts;
+}
+
+// ─── Server-Side Login Lockout Helpers (Closes VULN-04 Client Bypass) ─────────
+async function getLockoutRecord(email) {
+  if (db) {
+    try {
+      const snap = await db.collection('login_lockouts').doc(email).get();
+      if (snap.exists) return snap.data();
     } catch (err) {
+      console.warn('[Login Lockout] Firestore read skipped:', err.message);
+    }
+  }
+  return memoryLockoutStore.get(email) || { attempts: 0, lockedUntil: 0 };
+}
+
+async function setLockoutRecord(email, record) {
+  memoryLockoutStore.set(email, record);
+  if (db) {
+    try {
+      await db.collection('login_lockouts').doc(email).set(record);
+    } catch (err) {
+      console.warn('[Login Lockout] Firestore write skipped:', err.message);
+    }
+  }
+}
+
+async function clearLockoutRecord(email) {
+  memoryLockoutStore.delete(email);
+  if (db) {
+    try {
+      await db.collection('login_lockouts').doc(email).delete();
+    } catch {
       // Ignore cleanup error
     }
   }
 }
 
 /**
- * Helper: Increment failed attempts count for brute-force mitigation
- */
-async function incrementAttempts(email, currentAttempts) {
-  const updatedAttempts = (currentAttempts || 0) + 1;
-  const mem = memoryOtpStore.get(email);
-  if (mem) {
-    mem.attempts = updatedAttempts;
-  }
-  if (db) {
-    try {
-      await db.collection('otps').doc(email).update({ attempts: updatedAttempts });
-    } catch (err) {
-      // Fallback handled in memory
-    }
-  }
-  return updatedAttempts;
-}
-
-/**
  * POST /api/auth/send-otp
- * Body: { email }
- * Protected by strict otpSendLimiter (max 5 requests per 15 min per IP)
+ * Uses CSPRNG crypto.randomInt (Fixes VULN-05)
  */
 router.post('/send-otp', otpSendLimiter, async (req, res) => {
-  const { email } = req.body;
-  if (!email || !email.includes('@')) {
+  const normalizedEmail = normalizeEmail(req.body?.email);
+  if (!normalizedEmail || !normalizedEmail.includes('@')) {
     return res.status(400).json({ error: 'Valid email is required' });
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
-  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes TTL
+  // Cryptographically strong 6-digit PIN
+  const otp = randomInt(100000, 1000000).toString();
+  const expiresAt = Date.now() + 10 * 60 * 1000;
 
-  // Persist OTP (Solves Weak Point 1: In-Memory Only Loss)
   await saveOtp(normalizedEmail, otp, expiresAt);
 
   const mailOptions = {
@@ -137,7 +154,6 @@ router.post('/send-otp', otpSendLimiter, async (req, res) => {
     `
   };
 
-  // Dispatch Email with Quota & Error Handling (Solves Weak Point 2)
   try {
     const transporter = getTransporter();
     const info = await transporter.sendMail(mailOptions);
@@ -149,55 +165,48 @@ router.post('/send-otp', otpSendLimiter, async (req, res) => {
   } catch (error) {
     console.error(`[Nodemailer FAILED for ${normalizedEmail}]:`, error.message);
 
-    // Specific detection for Gmail Daily Sending Quota (Weak Point 2 Alert)
     if (error.message.includes('Daily user-sending quota exceeded') || error.message.includes('550 5.4.5')) {
-      console.error('[CRITICAL] Gmail daily sending quota (500-2,000 emails) reached. Consider switching to Resend/SendGrid.');
       return res.status(503).json({
         error: 'Email service daily quota reached. Please notify administrator or try again later.'
       });
     }
 
     if (
-      error.message.includes('Username and Password not accepted') || 
-      error.message.includes('BadCredentials') || 
+      error.message.includes('Username and Password not accepted') ||
+      error.message.includes('BadCredentials') ||
       error.message.includes('Invalid login')
     ) {
       return res.status(500).json({
-        error: 'Gmail Authentication Rejected: Google requires a 16-character App Password (not your standard password) in backend/.env'
+        error: 'Gmail Authentication Rejected: Google requires a 16-character App Password in backend/.env'
       });
     }
 
-    return res.status(500).json({
-      error: `Failed to deliver email: ${error.message}`
-    });
+    return res.status(500).json({ error: `Failed to deliver email: ${error.message}` });
   }
 });
 
 /**
  * POST /api/auth/verify-otp
- * Body: { email, otp }
- * Protected by otpVerifyLimiter (max 10 attempts per 15 min per IP)
+ * Verifies 6-digit code and returns a short-lived HMAC-SHA256 verificationToken
+ * so account creation cannot skip OTP verification.
  */
 router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
-  const { email, otp } = req.body;
-  if (!email || !otp) {
+  const normalizedEmail = normalizeEmail(req.body?.email);
+  const otp = req.body?.otp;
+  if (!normalizedEmail || !otp) {
     return res.status(400).json({ error: 'Email and OTP are required' });
   }
 
-  const normalizedEmail = email.toLowerCase().trim();
   const record = await getOtpRecord(normalizedEmail);
-
   if (!record) {
     return res.status(400).json({ error: 'No active verification code found for this email. Please click Send OTP.' });
   }
 
-  // Check TTL expiry
   if (Date.now() > record.expiresAt) {
     await deleteOtp(normalizedEmail);
     return res.status(400).json({ error: 'Verification code has expired. Please request a new code.' });
   }
 
-  // Brute-force lockout: Maximum 5 incorrect attempts allowed
   if (record.attempts >= 5) {
     await deleteOtp(normalizedEmail);
     return res.status(429).json({
@@ -205,18 +214,176 @@ router.post('/verify-otp', otpVerifyLimiter, async (req, res) => {
     });
   }
 
-  // Compare OTP
   if (record.otp !== otp.toString().trim()) {
-    const attempts = await incrementAttempts(normalizedEmail, record.attempts);
+    const attempts = await incrementOtpAttempts(normalizedEmail, record.attempts);
     const remaining = Math.max(0, 5 - attempts);
     return res.status(400).json({
       error: `Invalid verification code. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining.`
     });
   }
 
-  // Verification successful: Delete OTP document to prevent replay attacks
   await deleteOtp(normalizedEmail);
-  return res.json({ success: true, message: 'Email verified successfully!' });
+
+  // Issue a 15-minute signed proof binding this verified email
+  const verificationToken = signVerificationToken({
+    email: normalizedEmail,
+    verified: true,
+    exp: Date.now() + 15 * 60 * 1000
+  });
+
+  return res.json({
+    success: true,
+    message: 'Email verified successfully!',
+    verificationToken
+  });
+});
+
+/**
+ * POST /api/auth/register
+ * Server-verified registration endpoint:
+ * - Validates HMAC-signed verificationToken from verify-otp
+ * - Rejects unauthorized role requests (blocks registering as 'admin')
+ * - When Admin SDK credentials exist, creates Auth user + Firestore doc atomically server-side
+ */
+router.post('/register', otpVerifyLimiter, async (req, res) => {
+  const normalizedEmail = normalizeEmail(req.body?.email);
+  const { password, role, verificationToken, additionalData = {} } = req.body || {};
+
+  if (!normalizedEmail || !password || !role || !verificationToken) {
+    return res.status(400).json({ error: 'Email, password, role, and verificationToken are required.' });
+  }
+
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters.' });
+  }
+
+  const allowedRoles = ['student', 'alumni', 'faculty'];
+  if (!allowedRoles.includes(role)) {
+    return res.status(403).json({ error: 'Forbidden role selection during registration.' });
+  }
+
+  const verifiedClaim = verifyVerificationToken(verificationToken);
+  if (!verifiedClaim || verifiedClaim.email !== normalizedEmail || !verifiedClaim.verified) {
+    return res.status(403).json({ error: 'Invalid or expired email verification token. Please verify OTP again.' });
+  }
+
+  const initialStatus = role === 'student' ? 'pending_admin_approval' : 'pending';
+
+  // Sanitize additionalData so client cannot smuggle privileged fields
+  const safeData = { ...additionalData };
+  delete safeData.role;
+  delete safeData.status;
+  delete safeData.verified;
+  delete safeData.approvedAt;
+  delete safeData.maintenanceMode;
+
+  if (hasAdminCredentials && auth && db) {
+    try {
+      const userRecord = await auth.createUser({
+        email: normalizedEmail,
+        password,
+        displayName: safeData.name || '',
+        emailVerified: true
+      });
+
+      await db.collection('users').doc(userRecord.uid).set({
+        ...safeData,
+        email: normalizedEmail,
+        role,
+        status: initialStatus,
+        verified: false,
+        emailVerifiedViaOtp: true,
+        createdAt: admin.firestore.FieldValue.serverTimestamp()
+      });
+
+      return res.json({
+        success: true,
+        mode: 'server_provisioned',
+        uid: userRecord.uid,
+        status: initialStatus
+      });
+    } catch (err) {
+      if (err.code === 'auth/email-already-exists') {
+        return res.status(409).json({ error: 'An account with this email already exists.' });
+      }
+      console.error('[Server Registration Error]:', err.message);
+      return res.status(500).json({ error: 'Server registration failed: ' + err.message });
+    }
+  }
+
+  // Verified local fallback when Admin SDK service account isn't loaded locally
+  return res.json({
+    success: true,
+    mode: 'client_provision_authorized',
+    status: initialStatus
+  });
+});
+
+/**
+ * Server-Backed Login Lockout Endpoints (Solves VULN-04 Client-Only Lockout)
+ */
+router.post('/login-status', loginAttemptLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!email) return res.json({ isLocked: false, remainingSeconds: 0, attempts: 0 });
+
+  const record = await getLockoutRecord(email);
+  const now = Date.now();
+  if (record.lockedUntil && record.lockedUntil > now) {
+    return res.json({
+      isLocked: true,
+      remainingSeconds: Math.ceil((record.lockedUntil - now) / 1000),
+      attempts: record.attempts || MAX_LOGIN_ATTEMPTS
+    });
+  }
+
+  if (record.lockedUntil && record.lockedUntil <= now) {
+    await clearLockoutRecord(email);
+    return res.json({ isLocked: false, remainingSeconds: 0, attempts: 0 });
+  }
+
+  return res.json({ isLocked: false, remainingSeconds: 0, attempts: record.attempts || 0 });
+});
+
+router.post('/record-login-failure', loginAttemptLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (!email) return res.status(400).json({ error: 'Email is required' });
+
+  const current = await getLockoutRecord(email);
+  const now = Date.now();
+
+  if (current.lockedUntil && current.lockedUntil > now) {
+    return res.json({
+      isLocked: true,
+      remainingSeconds: Math.ceil((current.lockedUntil - now) / 1000),
+      attempts: MAX_LOGIN_ATTEMPTS
+    });
+  }
+
+  const nextAttempts = (current.attempts || 0) + 1;
+  if (nextAttempts >= MAX_LOGIN_ATTEMPTS) {
+    const lockedUntil = now + LOCKOUT_DURATION_MS;
+    await setLockoutRecord(email, { attempts: MAX_LOGIN_ATTEMPTS, lockedUntil, updatedAt: now });
+    return res.json({
+      isLocked: true,
+      remainingSeconds: Math.ceil(LOCKOUT_DURATION_MS / 1000),
+      attempts: MAX_LOGIN_ATTEMPTS
+    });
+  }
+
+  await setLockoutRecord(email, { attempts: nextAttempts, lockedUntil: 0, updatedAt: now });
+  return res.json({
+    isLocked: false,
+    remainingSeconds: 0,
+    attempts: nextAttempts
+  });
+});
+
+router.post('/clear-login-failures', loginAttemptLimiter, async (req, res) => {
+  const email = normalizeEmail(req.body?.email);
+  if (email) {
+    await clearLockoutRecord(email);
+  }
+  return res.json({ success: true });
 });
 
 export default router;

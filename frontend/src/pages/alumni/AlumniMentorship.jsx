@@ -5,7 +5,7 @@ import DashboardLayout from '../../components/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/ui/Toast';
 import { db } from '../../firebase';
-import { doc, getDoc, updateDoc, setDoc, collection, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc, collection, query, where, or, onSnapshot, serverTimestamp } from 'firebase/firestore';
 
 export default function AlumniMentorship() {
   const { currentUser } = useAuth();
@@ -54,8 +54,12 @@ export default function AlumniMentorship() {
       setLoadingMentors(false);
     });
 
-    // 3. Real Connections (Incoming and Outgoing)
-    const unsubConns = onSnapshot(collection(db, 'connections'), (snap) => {
+    // 3. Real Connections (Participant-scoped for strict Firestore RBAC compliance)
+    const connQuery = query(
+      collection(db, 'connections'),
+      or(where('fromId', '==', currentUser.uid), where('toId', '==', currentUser.uid))
+    );
+    const unsubConns = onSnapshot(connQuery, (snap) => {
       const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setIncomingRequests(all.filter(c => c.toId === currentUser.uid));
       setOutgoingRequests(all.filter(c => c.fromId === currentUser.uid));

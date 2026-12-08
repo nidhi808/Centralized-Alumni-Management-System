@@ -8,110 +8,213 @@ service cloud.firestore {
 
     function isAdmin() {
       return request.auth != null && (
+        request.auth.token.admin == true ||
         request.auth.token.email == 'alumniconnect28@gmail.com' ||
         request.auth.token.email == '202404055.yashashreebss@student.xavier.ac.in' ||
         getUserRole() == 'admin'
       );
     }
 
-    // OTPS collection (Strict Backend-Only: Deny all direct client access)
+    function isChatParticipant(chatId) {
+      return request.auth != null && (
+        chatId.split('_')[0] == request.auth.uid ||
+        (chatId.split('_').size() > 1 && chatId.split('_')[1] == request.auth.uid)
+      );
+    }
+
+    // Backend-Only Collections (Strict Deny for all direct client SDK reads/writes)
     match /otps/{otpId} {
       allow read, write: if false;
     }
+    match /login_lockouts/{lockoutId} {
+      allow read, write: if false;
+    }
+    match /verification_tokens/{tokenId} {
+      allow read, write: if false;
+    }
 
-    // USERS collection
+    // USERS collection (Prevents self-escalation of role, status, verified, or admin flags)
     match /users/{userId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && request.auth.uid == userId;
-      allow update: if request.auth != null && (request.auth.uid == userId || isAdmin());
-      allow delete: if request.auth != null && isAdmin();
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.role in ['student', 'alumni', 'faculty']
+        && request.resource.data.status in ['pending', 'pending_admin_approval'];
+      allow update: if request.auth != null && (
+        isAdmin() ||
+        (request.auth.uid == userId
+          && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['role', 'status', 'verified', 'approvedAt', 'maintenanceMode', 'systemBanner']))
+      );
+      allow delete: if isAdmin();
+
+      // Restricted Private Subcollection for sensitive personal documents (ID cards, private contact)
+      match /private/{docId} {
+        allow read, write: if request.auth != null && (request.auth.uid == userId || isAdmin());
+      }
     }
 
     // EVENTS collection
     match /events/{eventId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null && getUserRole() != 'student';
-      allow update, delete: if request.auth != null && getUserRole() != 'student'
-        && resource.data.authorId == request.auth.uid;
-      
+      allow update: if request.auth != null && (
+        isAdmin() ||
+        (getUserRole() != 'student' && resource.data.authorId == request.auth.uid) ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['attendees'])
+      );
+      allow delete: if request.auth != null && (
+        isAdmin() ||
+        (getUserRole() != 'student' && resource.data.authorId == request.auth.uid)
+      );
+
       match /attendees/{attendeeId} {
-        allow read, write: if request.auth != null;
+        allow read: if request.auth != null;
+        allow create, update, delete: if request.auth != null && (request.auth.uid == attendeeId || isAdmin());
       }
+    }
+
+    // EVENT REGISTRATIONS collection (QR passes)
+    match /event_registrations/{regId} {
+      allow read: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
 
     // ANNOUNCEMENTS collection
     match /announcements/{announcementId} {
       allow read: if true;
       allow create: if request.auth != null && getUserRole() != 'student';
-      allow update, delete: if request.auth != null && getUserRole() != 'student'
-        && resource.data.authorId == request.auth.uid;
+      allow update, delete: if request.auth != null && (
+        isAdmin() ||
+        (getUserRole() != 'student' && resource.data.authorId == request.auth.uid)
+      );
     }
 
-    // JOBS collection
+    // JOBS collection (Owner-scoped edits; only Admins may change approval status)
     match /jobs/{jobId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null && getUserRole() != 'student';
-      allow update, delete: if request.auth != null && getUserRole() != 'student';
+      allow create: if request.auth != null
+        && getUserRole() != 'student'
+        && (request.resource.data.authorId == request.auth.uid || request.resource.data.postedBy == request.auth.uid)
+        && (request.resource.data.status == 'pending_admin_approval' || isAdmin());
+      allow update: if request.auth != null && (
+        isAdmin() ||
+        ((resource.data.authorId == request.auth.uid || resource.data.postedBy == request.auth.uid)
+          && !request.resource.data.diff(resource.data).affectedKeys()
+              .hasAny(['status', 'approvedAt', 'rejectedAt', 'rejectReason']))
+      );
+      allow delete: if request.auth != null && (
+        isAdmin() ||
+        resource.data.authorId == request.auth.uid ||
+        resource.data.postedBy == request.auth.uid
+      );
     }
 
-    // CONNECTIONS collection
+    // CONNECTIONS collection (Participant-only read/update; Admin full control)
     match /connections/{connectionId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
-      allow delete: if request.auth != null && isAdmin();
+      allow read: if request.auth != null && (
+        resource == null ||
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if request.auth != null && request.resource.data.fromId == request.auth.uid;
+      allow update: if request.auth != null && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if request.auth != null && (
+        resource.data.fromId == request.auth.uid ||
+        resource.data.toId == request.auth.uid ||
+        isAdmin()
+      );
     }
 
-    // ADMIN MESSAGES collection
+    // ADMIN MESSAGES collection (Authenticated users may send support messages; Admin reads/manages)
     match /admin_messages/{messageId} {
-      allow read, write: if request.auth != null && isAdmin();
+      allow create: if request.auth != null && request.resource.data.senderId == request.auth.uid;
+      allow read, update, delete: if isAdmin();
     }
 
-    // CHATS collection
+    // CHATS collection (Strict Participant-Only Access derived from sorted chatId)
     match /chats/{chatId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isChatParticipant(chatId) || isAdmin();
 
       match /messages/{messageId} {
-        allow read, write: if request.auth != null;
+        allow read: if isChatParticipant(chatId) || isAdmin();
+        allow create: if isChatParticipant(chatId) && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if isAdmin();
       }
     }
 
     // SUCCESS_STORIES collection
     match /success_stories/{storyId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth != null
-        && resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
-    // SUCCESS_FEED collection
+    // SUCCESS_FEED collection (Curated by Admins)
     match /success_feed/{feedId} {
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update, delete: if request.auth != null;
+      allow create, update, delete: if isAdmin();
     }
 
     // EVENT_RSVPS collection
     match /event_rsvps/{rsvpId} {
-      allow read, write: if request.auth != null;
+      allow read, update, delete: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
     }
 
-    // DONATIONS collection
+    // DONATIONS collection (Owner-scoped reads; positive-amount checks; immutable updates except Admin)
     match /donations/{donationId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null && (resource.data.donorId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null
+        && request.resource.data.donorId == request.auth.uid
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0;
+      allow update, delete: if isAdmin();
     }
 
-    // JOB APPLICATIONS collection
+    // JOB APPLICATIONS collection (Applicant-scoped read/write; Admin read/manage)
     match /job_applications/{applicationId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null && (
+        resource.data.applicantId == request.auth.uid ||
+        resource.data.jobAuthorId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if request.auth != null && request.resource.data.applicantId == request.auth.uid;
+      allow update, delete: if request.auth != null && (resource.data.applicantId == request.auth.uid || isAdmin());
     }
 
-    // FEEDBACKS & BUG REPORTS collections
+    // FEEDBACKS & BUG REPORTS collections (Owner create/read; Admin full triage)
     match /feedbacks/{feedbackId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null && (resource.data.studentId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null && request.resource.data.studentId == request.auth.uid;
+      allow update, delete: if isAdmin();
     }
     match /bug_reports/{bugId} {
-      allow read, write: if request.auth != null;
+      allow read: if request.auth != null && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if request.auth != null && request.resource.data.reporterId == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    // NOTIFICATIONS collection (Recipient read/mark-read; Admin write)
+    match /notifications/{notifId} {
+      allow read, update, delete: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin();
+    }
+
+    // SITE CONFIG & PUBLIC GALLERY collections
+    match /site_config/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /gallery/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
     }
   }
 }

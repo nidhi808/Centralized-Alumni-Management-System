@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { db } from '../../firebase';
-import { doc, onSnapshot, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, onSnapshot, collection, query, where, or, getDocs } from 'firebase/firestore';
 import DashboardLayout from '../../components/DashboardLayout';
 import { ProfileProgress, MentorshipToggle } from '../../components/DashboardWidgets';
 import ImpactStats from '../../components/alumni/ImpactStats';
@@ -30,15 +30,17 @@ export default function AlumniDashboard() {
         // Jobs posted by this user
         const jobsSnap = await getDocs(query(collection(db, 'jobs'), where('authorId', '==', currentUser.uid))).catch(() => ({ size: 0 }));
         
-        // Accepted mentorship connections
-        const connSnap = await getDocs(query(collection(db, 'connections'), where('status', '==', 'accepted'))).catch(() => ({ docs: [] }));
-        const myConns = (connSnap.docs || []).filter(d => {
-          const data = d.data();
-          return data.requesterId === currentUser.uid || data.recipientId === currentUser.uid;
-        });
+        // Accepted mentorship connections (participant-scoped for Firestore rules)
+        const connSnap = await getDocs(
+          query(
+            collection(db, 'connections'),
+            or(where('fromId', '==', currentUser.uid), where('toId', '==', currentUser.uid))
+          )
+        ).catch(() => ({ docs: [] }));
+        const myConns = (connSnap.docs || []).filter(d => d.data().status === 'accepted');
 
         // Donations made by this user
-        const donSnap = await getDocs(query(collection(db, 'donations'), where('userId', '==', currentUser.uid))).catch(() => ({ docs: [] }));
+        const donSnap = await getDocs(query(collection(db, 'donations'), where('donorId', '==', currentUser.uid))).catch(() => ({ docs: [] }));
         let totalDon = 0;
         (donSnap.docs || []).forEach(d => { totalDon += Number(d.data().amount || 0); });
 

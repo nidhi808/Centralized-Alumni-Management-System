@@ -1,72 +1,67 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FaSearch, FaMapMarkerAlt, FaBriefcase, FaGraduationCap, FaSpinner, FaUsers, FaFilter, FaLinkedin, FaEnvelope, FaCode } from 'react-icons/fa';
 import DashboardLayout from '../../components/DashboardLayout';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { db } from '../../firebase';
-import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
-
-const mockAlumni = [
-  { id: '1', name: 'Arun Kumar', batch: '2015', department: 'Computer Engineering', company: 'Google', location: 'Bangalore', role: 'Senior AI Engineer', skills: ['Python', 'Machine Learning', 'TensorFlow'], image: 'https://i.pravatar.cc/150?u=1' },
-  { id: '2', name: 'Priya Verma', batch: '2018', department: 'Information Tech', company: 'Microsoft', location: 'Hyderabad', role: 'Product Manager', skills: ['Agile', 'Strategy', 'UX Design'], image: 'https://i.pravatar.cc/150?u=2' },
-  { id: '3', name: 'Rohan Desai', batch: '2012', department: 'Electronics', company: 'Intel', location: 'Pune', role: 'Hardware Engineer', skills: ['Verilog', 'VLSI', 'Embedded C'], image: 'https://i.pravatar.cc/150?u=3' },
-  { id: '4', name: 'Sneha Patil', batch: '2020', department: 'Computer Engineering', company: 'Amazon', location: 'Seattle, WA', role: 'SDE II', skills: ['AWS', 'Java', 'Distributed Systems'], image: 'https://i.pravatar.cc/150?u=4' },
-  { id: '5', name: 'Vikram Singh', batch: '2014', department: 'Mechanical', company: 'Tata Motors', location: 'Mumbai', role: 'Design Lead', skills: ['AutoCAD', 'SolidWorks', 'Manufacturing'], image: 'https://i.pravatar.cc/150?u=5' },
-  { id: '6', name: 'Neha Gupta', batch: '2019', department: 'Information Tech', company: 'Cisco', location: 'Bangalore', role: 'Network Engineer', skills: ['Networking', 'Cybersecurity', 'Python'], image: 'https://i.pravatar.cc/150?u=6' },
-];
+import { subscribeToAllAlumni } from '../../services/studentService';
+import { sendConnectionRequest } from '../../services/facultyService';
+import { safeExternalUrl } from '../../config/api';
 
 export default function AlumniDirectory() {
   const [searchTerm, setSearchTerm] = useState('');
   const [connectingId, setConnectingId] = useState(null);
   const [activeFilter, setActiveFilter] = useState('All');
+  const [alumniList, setAlumniList] = useState([]);
+  const [loading, setLoading] = useState(true);
   const { currentUser } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const unsub = subscribeToAllAlumni((data) => {
+      const normalized = (data || [])
+        .filter((u) => u.id !== currentUser?.uid)
+        .map((u) => ({
+          id: u.id,
+          name: u.name || u.displayName || u.email?.split('@')[0] || 'Alumni Member',
+          batch: u.batch || 'N/A',
+          department: u.department || u.dept || 'Engineering',
+          company: u.company || 'XIE Alumni Network',
+          location: u.location || 'Mumbai',
+          role: u.designation || u.roleInCompany || 'Alumni',
+          skills: Array.isArray(u.skills) ? u.skills : [],
+          linkedin: u.linkedin || '',
+          email: u.email || '',
+          image: u.photoURL || u.image || `https://ui-avatars.com/api/?name=${encodeURIComponent(u.name || 'Alumni')}&background=086490&color=fff`,
+        }));
+      setAlumniList(normalized);
+      setLoading(false);
+    });
+    return () => unsub();
+  }, [currentUser]);
 
   const handleConnect = async (alum) => {
     if (!currentUser) {
       alert("Please login first to connect with alumni.");
       return;
     }
-    
+
     setConnectingId(alum.id);
-    
+
     try {
-      // 1. Create/Update this mock user in the 'users' collection so they appear in Chat
-      await setDoc(doc(db, 'users', alum.id), {
-        name: alum.name,
-        role: 'alumni',
-        company: alum.company,
-        dept: alum.department,
-        status: 'approved',
-        isMock: true
-      }, { merge: true });
-
-      // 2. Create an 'accepted' connection between you and them
-      const connectionId = [currentUser.uid, alum.id].sort().join('_');
-      await setDoc(doc(db, 'connections', connectionId), {
-        fromId: currentUser.uid,
-        toId: alum.id,
-        status: 'accepted',
-        createdAt: serverTimestamp(),
-        // Adding otherName explicitly helps the chat fetcher
-        otherName: alum.name 
-      }, { merge: true });
-
-      // Simulate a small delay for UI effect
+      await sendConnectionRequest(currentUser.uid, alum.id, 'alumni');
       setTimeout(() => {
         setConnectingId(null);
         navigate('/alumni/chat');
-      }, 1000);
-
+      }, 600);
     } catch (err) {
       console.error("Failed to connect:", err);
       setConnectingId(null);
     }
   };
 
-  const filteredAlumni = mockAlumni.filter(alum => {
-    const matchesSearch = alum.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+  const filteredAlumni = alumniList.filter(alum => {
+    const matchesSearch = alum.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                           alum.company.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesFilter = activeFilter === 'All' || alum.department.includes(activeFilter) || alum.location.includes(activeFilter);
     return matchesSearch && matchesFilter;
@@ -140,6 +135,9 @@ export default function AlumniDirectory() {
 
           {/* Premium Directory Grid */}
           <div className="flex-1">
+            {loading ? (
+              <div className="flex justify-center py-20"><FaSpinner className="animate-spin text-3xl text-primary" /></div>
+            ) : (
             <motion.div 
               variants={container}
               initial="hidden"
@@ -165,7 +163,7 @@ export default function AlumniDirectory() {
                           <div className="flex gap-4 items-center">
                             <div className="relative">
                               <img src={alum.image} alt={alum.name} className="w-16 h-16 rounded-full border-2 border-white dark:border-gray-700 shadow-lg object-cover" />
-                              <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white dark:border-gray-800 rounded-full" title="Online" />
+                              <div className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 border-2 border-white dark:border-gray-800 rounded-full" title="Verified" />
                             </div>
                             <div>
                               <h3 className="font-bold text-xl text-gray-900 dark:text-white group-hover:text-primary transition-colors">{alum.name}</h3>
@@ -174,8 +172,12 @@ export default function AlumniDirectory() {
                             </div>
                           </div>
                           <div className="flex gap-2">
-                            <button className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors"><FaLinkedin size={18} /></button>
-                            <button className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-full transition-colors"><FaEnvelope size={18} /></button>
+                            {alum.linkedin && (
+                              <a href={safeExternalUrl(alum.linkedin)} target="_blank" rel="noreferrer" className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-full transition-colors"><FaLinkedin size={18} /></a>
+                            )}
+                            {alum.email && (
+                              <a href={`mailto:${alum.email}`} className="p-2 text-gray-400 hover:text-primary hover:bg-primary/10 rounded-full transition-colors"><FaEnvelope size={18} /></a>
+                            )}
                           </div>
                         </div>
 
@@ -215,8 +217,9 @@ export default function AlumniDirectory() {
                 ))}
               </AnimatePresence>
             </motion.div>
+            )}
 
-            {filteredAlumni.length === 0 && (
+            {!loading && filteredAlumni.length === 0 && (
               <div className="text-center py-20 bg-white/50 dark:bg-gray-800/50 rounded-3xl border border-dashed border-gray-300 dark:border-gray-700 backdrop-blur-sm">
                 <div className="w-20 h-20 mx-auto bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center mb-4 text-gray-400 shadow-inner">
                   <FaSearch size={24} />

@@ -4,10 +4,10 @@ import rateLimit from 'express-rate-limit';
  * General API Limiter: 100 requests per 15 minutes per IP
  */
 export const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   max: 100,
-  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
-  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+  standardHeaders: true,
+  legacyHeaders: false,
   message: {
     error: 'TooManyRequests',
     message: 'Too many requests from this IP. Please try again after 15 minutes.'
@@ -19,7 +19,7 @@ export const generalLimiter = rateLimit({
  * Protects Gmail SMTP daily quota and prevents mail-bombing attacks.
  */
 export const otpSendLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   max: 5,
   standardHeaders: true,
   legacyHeaders: false,
@@ -41,5 +41,19 @@ export const otpVerifyLimiter = rateLimit({
   message: {
     error: 'TooManyVerifyAttempts',
     message: 'Too many incorrect verification attempts. Please wait 15 minutes before retrying.'
+  }
+});
+
+/**
+ * Login Attempt Tracker Limiter: 30 requests per 15 minutes per IP
+ */
+export const loginAttemptLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'TooManyLoginChecks',
+    message: 'Too many authentication attempts from this network. Please wait before retrying.'
   }
 });

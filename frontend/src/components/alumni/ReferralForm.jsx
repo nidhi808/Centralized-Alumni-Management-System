@@ -31,6 +31,7 @@ export default function ReferralForm() {
     try {
       await addDoc(collection(db, 'jobs'), {
         ...formData,
+        authorId: currentUser.uid,
         postedBy: currentUser.uid,
         postedByEmail: currentUser.email,
         status: 'pending_admin_approval',

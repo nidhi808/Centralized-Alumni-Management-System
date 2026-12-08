@@ -26,29 +26,32 @@ export function AuthProvider({ children }) {
     const [loading, setLoading] = useState(true);
 
     async function signup(email, password, role, additionalData = {}) {
+        const safeRole = ['student', 'alumni', 'faculty'].includes(role) ? role : 'student';
+        const initialStatus = safeRole === 'student' ? 'pending_admin_approval' : 'pending';
+        const sanitizedAdditional = { ...additionalData };
+        delete sanitizedAdditional.role;
+        delete sanitizedAdditional.status;
+        delete sanitizedAdditional.verified;
+        delete sanitizedAdditional.approvedAt;
+
         try {
             const userCredential = await createUserWithEmailAndPassword(auth, email, password);
             const user = userCredential.user;
-
-            // Determine initial status based on role
-            let initialStatus = 'approved';
-            if (role === 'alumni') initialStatus = 'pending';
-            if (role === 'student') initialStatus = 'pending_admin_approval';
             
             // Update Auth Profile if name is provided
-            if (additionalData.name) {
-                await updateProfile(user, { displayName: additionalData.name });
+            if (sanitizedAdditional.name) {
+                await updateProfile(user, { displayName: sanitizedAdditional.name });
             }
 
             // Store user role in Firestore
             await setDoc(doc(db, "users", user.uid), {
+                ...sanitizedAdditional,
                 email: user.email,
-                role: role,
+                role: safeRole,
                 status: initialStatus,
-                createdAt: new Date(),
-                ...additionalData
+                createdAt: new Date()
             });
-            setUserRole(role);
+            setUserRole(safeRole);
             setUserStatus(initialStatus);
             return user;
         } catch (err) {
@@ -58,24 +61,26 @@ export function AuthProvider({ children }) {
                     const cred = await signInWithEmailAndPassword(auth, email, password);
                     const user = cred.user;
 
-                    let initialStatus = 'approved';
-                    if (role === 'alumni') initialStatus = 'pending';
-                    if (role === 'student') initialStatus = 'pending_admin_approval';
-
-                    if (additionalData.name) {
-                        await updateProfile(user, { displayName: additionalData.name }).catch(() => {});
+                    if (sanitizedAdditional.name) {
+                        await updateProfile(user, { displayName: sanitizedAdditional.name }).catch(() => {});
                     }
 
-                    await setDoc(doc(db, "users", user.uid), {
-                        email: user.email,
-                        role: role,
-                        status: initialStatus,
-                        updatedAt: new Date(),
-                        ...additionalData
-                    }, { merge: true });
-
-                    setUserRole(role);
-                    setUserStatus(initialStatus);
+                    const existingSnap = await getDoc(doc(db, "users", user.uid));
+                    if (!existingSnap.exists()) {
+                        await setDoc(doc(db, "users", user.uid), {
+                            ...sanitizedAdditional,
+                            email: user.email,
+                            role: safeRole,
+                            status: initialStatus,
+                            updatedAt: new Date()
+                        });
+                        setUserRole(safeRole);
+                        setUserStatus(initialStatus);
+                    } else {
+                        const existingData = existingSnap.data();
+                        setUserRole(existingData.role);
+                        setUserStatus(existingData.status || 'pending');
+                    }
                     return user;
                 } catch (fallbackErr) {
                     console.warn("Direct signin fallback failed:", fallbackErr.message);
@@ -113,6 +118,7 @@ export function AuthProvider({ children }) {
 
     async function loginWithGoogle(role) {
         const provider = new GoogleAuthProvider();
+        const safeRole = ['student', 'alumni', 'faculty'].includes(role) ? role : 'student';
         try {
             const result = await signInWithPopup(auth, provider);
             const user = result.user;
@@ -123,25 +129,23 @@ export function AuthProvider({ children }) {
 
             if (!docSnap.exists()) {
                 // Determine initial status based on role
-                let initialStatus = 'approved';
-                if (role === 'alumni') initialStatus = 'pending';
-                if (role === 'student') initialStatus = 'pending_admin_approval';
+                const initialStatus = safeRole === 'student' ? 'pending_admin_approval' : 'pending';
 
                 // Create new user document
                 await setDoc(docRef, {
                     email: user.email,
-                    role: role,
+                    role: safeRole,
                     status: initialStatus,
                     createdAt: new Date(),
                     displayName: user.displayName || '',
                     photoURL: user.photoURL || ''
                 });
-                setUserRole(role);
+                setUserRole(safeRole);
                 setUserStatus(initialStatus);
             } else {
                 const data = docSnap.data();
                 setUserRole(data.role);
-                setUserStatus(data.status || 'approved');
+                setUserStatus(data.status || 'pending');
             }
             setCurrentUser(user);
             return result;
@@ -153,6 +157,7 @@ export function AuthProvider({ children }) {
 
     async function loginWithLinkedIn(role) {
         const provider = new OAuthProvider('oidc.linkedin');
+        const safeRole = ['student', 'alumni', 'faculty'].includes(role) ? role : 'student';
         try {
             const result = await signInWithPopup(auth, provider);
             const user = result.user;
@@ -161,24 +166,22 @@ export function AuthProvider({ children }) {
             const docSnap = await getDoc(docRef);
 
             if (!docSnap.exists()) {
-                let initialStatus = 'approved';
-                if (role === 'alumni') initialStatus = 'pending';
-                if (role === 'student') initialStatus = 'pending_admin_approval';
+                const initialStatus = safeRole === 'student' ? 'pending_admin_approval' : 'pending';
 
                 await setDoc(docRef, {
                     email: user.email,
-                    role: role,
+                    role: safeRole,
                     status: initialStatus,
                     createdAt: new Date(),
                     displayName: user.displayName || '',
                     photoURL: user.photoURL || ''
                 });
-                setUserRole(role);
+                setUserRole(safeRole);
                 setUserStatus(initialStatus);
             } else {
                 const data = docSnap.data();
                 setUserRole(data.role);
-                setUserStatus(data.status || 'approved');
+                setUserStatus(data.status || 'pending');
             }
             setCurrentUser(user);
             return result;

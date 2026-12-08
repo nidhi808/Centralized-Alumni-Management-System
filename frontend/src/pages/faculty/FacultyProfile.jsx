@@ -12,6 +12,7 @@ import { useToast } from '../../components/ui/Toast';
 import { db } from '../../firebase';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
+import { safeExternalUrl } from '../../config/api';
 
 // Helper function to compress images to Base64 (lightweight & instant Firestore sync)
 const compressImageToBase64 = (file, maxWidth = 400, quality = 0.8) => {
@@ -551,7 +552,7 @@ export default function FacultyProfile() {
               <div className="space-y-2">
                 {profileData.linkedin ? (
                   <a 
-                    href={profileData.linkedin.startsWith('http') ? profileData.linkedin : `https://${profileData.linkedin}`}
+                    href={safeExternalUrl(profileData.linkedin)}
                     target="_blank" 
                     rel="noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition-colors text-xs font-bold"
@@ -565,7 +566,7 @@ export default function FacultyProfile() {
 
                 {profileData.website && (
                   <a 
-                    href={profileData.website.startsWith('http') ? profileData.website : `https://${profileData.website}`}
+                    href={safeExternalUrl(profileData.website)}
                     target="_blank" 
                     rel="noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-purple-50/60 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 hover:bg-purple-100 transition-colors text-xs font-bold"

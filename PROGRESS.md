@@ -149,6 +149,20 @@ This document serves as the **single source of truth** for all implemented miles
 - **Router & Navigation Integration**:
   - Added `/student/settings` and `/alumni/settings` to `App.jsx` and added active `Settings` links (`FaCog`) to student and alumni sidebars in `DashboardSidebar.jsx`.
 
+### 🔐 Sprint 14: Pre-Hosting Security Hardening & Vulnerability Remediation (`VULN-01` – `VULN-09`)
+- **Fail-Closed Backend Auth & Strict CORS (`backend/src/middlewares/auth.js`, `server.js`)**:
+  - Removed unconditional `NODE_ENV !== 'production'` auth & CORS bypasses and eliminated silent error pass-throughs (`return next()`). Added `app.set('trust proxy', 1)` for hosted proxies.
+- **Database RBAC Lockdown (`firestore.rules`)**:
+  - Blocked self-escalation on `/users/{userId}` (immutable `role`, `status`, `verified`, `approvedAt`, `maintenanceMode`, `systemBanner` for non-admins; blocked signup as `admin`).
+  - Restricted `/chats` strictly to chat participants (`isChatParticipant`), locked `/donations`, `/job_applications`, `/feedbacks`, `/bug_reports`, `/connections`, and `/jobs` status mutations to owners/admins, and added client-denied `/login_lockouts` & `/verification_tokens` collections.
+- **CSPRNG OTPs, Signed Registration Proofs & Server Lockout (`backend/src/routes/auth.js`, `Register.jsx`, `RoleLogin.jsx`)**:
+  - Replaced `Math.random()` with `crypto.randomInt(100000, 1000000)`.
+  - Added HMAC-SHA256 `verificationToken` flow (`/api/auth/verify-otp` ➔ `/api/auth/register`) and server-backed 5-attempt / 30-min login lockout endpoints.
+- **HTML Email Escaping, Full User Deletion & Signed Donations (`admin.js`, `alumni.js`, `utils/security.js`)**:
+  - Added `escapeHtml()` on Nodemailer approval emails and replaced hardcoded `localhost` URLs with `CLIENT_URL` / `VITE_API_URL`.
+  - Added `POST /api/admin/delete-user` for synchronized Firebase Auth + Firestore deletion and `POST /api/alumni/donations` for HMAC-SHA256 signed donation ledger recording.
+  - Migrated `AlumniDirectory.jsx` from `mockAlumni` DB writes to live `subscribeToAllAlumni`, and applied `safeExternalUrl()` (`http://`/`https://` guard) across all profile links.
+
 ---
 
 ## 🐛 Bug Resolution & Tracking Matrix

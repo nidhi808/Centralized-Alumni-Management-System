@@ -11,6 +11,7 @@ import { useToast } from '../../components/ui/Toast';
 import { db } from '../../firebase';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
 import { updateProfile } from 'firebase/auth';
+import { safeExternalUrl } from '../../config/api';
 
 // Helper function to compress images to Base64 (fast, permanent in Firestore)
 const compressImageToBase64 = (file, maxWidth = 400, quality = 0.8) => {
@@ -556,7 +557,7 @@ export default function StudentProfile() {
               <div className="space-y-2">
                 {profileData.linkedin ? (
                   <a 
-                    href={profileData.linkedin.startsWith('http') ? profileData.linkedin : `https://${profileData.linkedin}`}
+                    href={safeExternalUrl(profileData.linkedin)}
                     target="_blank" 
                     rel="noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-blue-50/60 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 hover:bg-blue-100 transition-colors text-xs font-bold"
@@ -570,7 +571,7 @@ export default function StudentProfile() {
 
                 {profileData.github && (
                   <a 
-                    href={profileData.github.startsWith('http') ? profileData.github : `https://${profileData.github}`}
+                    href={safeExternalUrl(profileData.github)}
                     target="_blank" 
                     rel="noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-200 transition-colors text-xs font-bold"
@@ -582,7 +583,7 @@ export default function StudentProfile() {
 
                 {profileData.website && (
                   <a 
-                    href={profileData.website.startsWith('http') ? profileData.website : `https://${profileData.website}`}
+                    href={safeExternalUrl(profileData.website)}
                     target="_blank" 
                     rel="noreferrer"
                     className="flex items-center justify-between p-2.5 rounded-xl bg-teal-50/60 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 hover:bg-teal-100 transition-colors text-xs font-bold"
