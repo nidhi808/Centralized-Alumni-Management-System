@@ -164,12 +164,16 @@ This document serves as the **single source of truth** for all implemented miles
   - Added `POST /api/admin/delete-user` for synchronized Firebase Auth + Firestore deletion and `POST /api/alumni/donations` for HMAC-SHA256 signed donation ledger recording.
   - Migrated `AlumniDirectory.jsx` from `mockAlumni` DB writes to live `subscribeToAllAlumni`, and applied `safeExternalUrl()` (`http://`/`https://` guard) across all profile links.
 
-### 📊 Sprint 15: Live Firestore Analytics & Real-Time Chart Aggregations
+### 📊 Sprint 15: Live Firestore Analytics, Error Resilience & Community Standards
 - **Unified Live Analytics Aggregator (`adminService.js`)**:
-  - Built `subscribeToLiveAnalytics()` and `normalizeDeptCode()`, computing department splits, role distributions, 6-month registration/job/event trends, batch cohorts, engagement breakdown, and live contributor leaderboards directly from Firestore `onSnapshot` listeners.
+  - Built `subscribeToLiveAnalytics()` with selective source flags (`{ includeEvents, includeConnections }`), per-source `ready` state tracking, explicit `errors` reporting with Retry resubscribe, and `normalizeDeptCode()` preserving faculty-only departments (`d.faculty > 0`).
+  - Removed unnecessary `events` read from `getDepartmentStats()`.
 - **Zero-Mock Dashboard Charts**:
   - Replaced hardcoded mock arrays and fallback placeholder figures in `AdminDashboard.jsx`, `AdminAnalytics.jsx`, `AdminDashboardCharts.jsx`, `FacultyDashboardCharts.jsx`, and `AnalyticsCharts.jsx`, and eliminated `mockLeaderboard` (`Raj Patel`, etc.).
+  - Updated labels to **Approved Jobs vs Alumni by Department** and **Approved Jobs & Events**, converted Engagement Breakdown into an independent BarChart, and checked nonzero series before rendering department charts.
   - Embedded live `<FacultyDashboardCharts />` into `FacultyDashboard.jsx`.
+- **GitHub Community Standards (`1a237be`)**:
+  - Added `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SECURITY.md`, `ACCESSIBILITY.md`, `.github/ISSUE_TEMPLATE/` (`bug_report.md`, `feature_request.md`), and `.github/pull_request_template.md`.
 
 ---
 
@@ -216,17 +220,12 @@ feat: design premium, detailed Section 80G compliant university donation receipt
 
 ## 🎯 Next Steps & Upcoming Backlog
 
-1. **Alumni Directory Real Data Migration (`AlumniDirectory.jsx`)**:
-   - Replace `mockAlumni` array with real-time `subscribeToAllAlumni` query.
-   - Remove `isMock: true` database injections on connection requests.
-2. **Admin & Faculty Charts Live Wiring**:
-   - Wire `AdminDashboardCharts.jsx` and `FacultyDashboardCharts.jsx` to real Firestore user distribution counts and placement reports.
-   - Remove fake leaderboard names (`Raj Patel`, etc.).
-3. **Full User Deletion Synchronization**:
-   - Add `POST /api/admin/delete-user` endpoint in backend utilizing Firebase Admin SDK `admin.auth().deleteUser(uid)`.
-   - Ensure deleting a user from `AdminUsers.jsx` deletes both their Firestore document AND their Firebase Authentication account.
-4. **Alumni Geolocation Coordinates**:
-   - Integrate lightweight OpenStreetMap / Nominatim geocoding so that when an alumnus enters their city, latitude/longitude are stored and displayed live on the Global Alumni Map.
+1. **Alumni Geolocation Coordinates**:
+   - Integrate lightweight OpenStreetMap / Nominatim geocoding so that when an alumnus enters their city, latitude/longitude are stored and displayed live on the Global Alumni Map (`AlumniMap.jsx`).
+2. **External Payment Gateway Settlement (`donations`)**:
+   - Integrate Razorpay/Stripe checkout webhook verification alongside the existing HMAC-SHA256 receipt signature ledger (`/api/alumni/donations`).
+3. **Firebase App Check Enforcement**:
+   - Enable reCAPTCHA v3 attestation in Firebase Console for production client-to-Firestore protection.
 
 ---
 

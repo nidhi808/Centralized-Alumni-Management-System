@@ -502,6 +502,13 @@ Home_panal/
 │   ├── vite.config.js                     # Vite build optimization & Tailwind v4 plugin
 │   └── package.json                       # Frontend dependencies & build scripts
 │
+├── .github/
+│   ├── ISSUE_TEMPLATE/                    # Bug report & feature request GitHub templates
+│   └── pull_request_template.md           # PR security & build verification checklist
+├── ACCESSIBILITY.md                       # WCAG 2.1 AA accessibility commitment
+├── CODE_OF_CONDUCT.md                     # Contributor Covenant v2.1 guidelines
+├── CONTRIBUTING.md                        # Contribution workflow & code quality rules
+├── SECURITY.md                            # Confidential vulnerability disclosure policy
 ├── firebase.json                          # Firestore rules, indexes & Firebase Hosting SPA config
 ├── firestore.rules                        # Deployed participant & owner-scoped Firestore rules
 ├── firestore.indexes.json                 # Composite Firestore index specifications

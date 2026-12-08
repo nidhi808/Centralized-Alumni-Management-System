@@ -335,7 +335,7 @@ Instead of `setInterval` polling, dashboards and chat views subscribe directly t
 ### 8.2 Complete Service-Layer Data Fetching Map
 | Service File | Key Fetch / Subscribe Functions | Target Collection(s) & Query Scope |
 |:---|:---|:---|
-| [`adminService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/adminService.js) | `subscribeToTotalAlumni`, `subscribeToUsersByRole`, `subscribeToPendingJobsList`, `subscribeToAllEvents`, `subscribeToAdminMessages`, `subscribeToFeedbacks`, `subscribeToBugReports`, `getDepartmentStats`, `subscribeToLiveAnalytics` | `users`, `jobs`, `events`, `connections`, `admin_messages`, `announcements`, `success_feed`, `feedbacks`, `bug_reports`, `notifications`, `site_config` (real-time chart, monthly trend, cohort & leaderboard aggregations) |
+| [`adminService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/adminService.js) | `subscribeToTotalAlumni`, `subscribeToUsersByRole`, `subscribeToPendingJobsList`, `subscribeToAllEvents`, `subscribeToAdminMessages`, `subscribeToFeedbacks`, `subscribeToBugReports`, `getDepartmentStats`, `subscribeToLiveAnalytics` | `users`, `jobs`, optional `events` & `connections` (`{ includeEvents, includeConnections }`), per-source `ready`/`errors` telemetry, and real-time department, trend, cohort, independent engagement & leaderboard aggregations |
 | [`studentService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/studentService.js) | `subscribeToApprovedEvents`, `subscribeToAllAlumni`, `rsvpForEvent`, `subscribeToUserRSVPs` | `events` (client-filtered approved), `users` (`role == 'alumni'` & `status == 'approved'`), `events/{id}/attendees`, atomic `increment(1)` & `arrayUnion()` |
 | [`facultyService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/facultyService.js) | `subscribeToDeptAlumniCount`, `subscribeToPendingVerifications`, `subscribeToFacultyJobs`, `subscribeToConnections`, `subscribeToMessages`, `sendMessage` | `users`, `events`, `jobs` (`where authorId == uid`), `connections` (`or(fromId == uid, toId == uid)` enriched with peer `users/{otherId}` lookup), `chats/{chatId}/messages` |
 | [`donationService.js`](file:///c:/Users/Nidhi%20Vekhande/OneDrive/Desktop/Home_panal/frontend/src/services/donationService.js) | `submitDonation`, `subscribeToDonations`, `subscribeToMyDonations` | Calls backend `POST /api/alumni/donations` first for HMAC signature/ledger write; subscribes to `donations` (`donorId == uid` or full ledger for Admin) |
@@ -574,6 +574,13 @@ Home_panal/
 │   │   └── firebase.js                 # Client Firebase SDK init
 │   ├── vite.config.js
 │   └── package.json
+├── .github/
+│   ├── ISSUE_TEMPLATE/                 # bug_report.md & feature_request.md
+│   └── pull_request_template.md        # Standardized PR security & build checklist
+├── ACCESSIBILITY.md                    # WCAG 2.1 AA commitments & barriers reporting
+├── CODE_OF_CONDUCT.md                  # Contributor Covenant v2.1 community policy
+├── CONTRIBUTING.md                     # Developer onboarding & commit standards
+├── SECURITY.md                         # Responsible vulnerability disclosure policy
 ├── firebase.json                       # Firestore rules/indexes & Hosting (frontend/dist SPA)
 ├── firestore.rules                     # Deployed database-level RBAC security rules
 ├── firestore.indexes.json              # Composite index config
