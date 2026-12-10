@@ -4,7 +4,9 @@
 > **Project Title:** AlumniConneXIE: Centralized Alumni Management System  
 > **Institution:** Xavier Institute of Engineering (XIE), Mahim (W), Mumbai  
 > **Architecture:** React 19 (Vite) + Node.js/Express + Firebase Cloud Platform (Auth, Firestore, Admin SDK) + Nodemailer SMTP  
-> **Repository:** `Centralized-Alumni-Management-System` (`main` branch)
+> **Repository:** `Centralized-Alumni-Management-System` (`main` branch)  
+> **Live Frontend (Firebase Hosting):** https://alumniconnect-55eb6.web.app  
+> **Live Backend API (Render):** https://centralized-alumni-management-system.onrender.com/api/health
 
 ---
 

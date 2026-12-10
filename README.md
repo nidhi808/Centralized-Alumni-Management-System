@@ -12,6 +12,11 @@
 
 **An enterprise-grade, full-stack institutional ecosystem connecting Students, Faculty, Alumni, and Administrators for Xavier Institute of Engineering (XIE).**
 
+[![Live Website](https://img.shields.io/badge/🌐%20Live%20Website-alumniconnect--55eb6.web.app-086490?style=for-the-badge&logo=firebase&logoColor=white)](https://alumniconnect-55eb6.web.app)
+[![Backend API](https://img.shields.io/badge/⚙️%20Backend%20API-Live%20on%20Render-46E3B7?style=for-the-badge&logo=render&logoColor=black)](https://centralized-alumni-management-system.onrender.com/api/health)
+
+**Live App:** [https://alumniconnect-55eb6.web.app](https://alumniconnect-55eb6.web.app) • **API Health:** [https://centralized-alumni-management-system.onrender.com/api/health](https://centralized-alumni-management-system.onrender.com/api/health)
+
 [Features](#-key-features-across-panels) • [System Architecture](#-system-architecture) • [Data Fetching](#-how-data-fetching--communication-work) • [Security & Cryptography](#️-cyber-security--threat-modeling) • [API Routing](#-api-documentation) • [Project Docs](PROJECT_DOCUMENTATION.md) • [Security Docs](SECURITY_ARCHITECTURE.md) • [Risk Audit](VULNERABILITY_ASSESSMENT.md)
 
 </div>
@@ -523,7 +528,8 @@ Home_panal/
 
 ## 🔌 API Documentation
 
-Base URL: `${VITE_API_URL}/api` (Local: `http://localhost:5000/api`)  
+- **Live Production Base URL:** `https://centralized-alumni-management-system.onrender.com/api`
+- **Local Development Base URL:** `http://localhost:5000/api` (`VITE_API_URL`)  
 *(Full request/response schemas and data-fetching diagrams available in [PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md#11-backend-express-middleware-pipeline--full-rest-api-routing-reference).)*
 
 | Method & Endpoint | Protection / Middleware | Purpose |
